@@ -169,6 +169,11 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .modform { display: grid; grid-template-columns: auto 1fr; gap: .4rem .6rem; align-items: center; }
   .modform .ml { font-weight: 600; text-align: right; } .modform .mf { display: flex; align-items: center; gap: .4rem; }
   .modbtns { display: flex; align-items: center; gap: .5rem; margin-top: auto; flex-wrap: wrap; } .modbtns .note { font-size: .85rem; }
+  #ctSl { width: 7.5rem; vertical-align: middle; } #ctNote { white-space: pre-line; }
+  .plotrow.modon { grid-template-columns: 1fr 18rem; }   /* Modify tab: Shift, Smooth and Temperature sit beside the graph, so you see the data while you change it */
+  #modside { grid-template-columns: minmax(0, 1fr); margin-bottom: .9rem; } #modside[hidden] { display: none; }
+  #modside .modcard { padding: .55rem .7rem; gap: .45rem; } #modside .modcard input.unit { width: 3.6rem; padding: .3rem .4rem; } #modside #ctSl { width: 6.5rem; }
+  #modside .modform { gap: .35rem .5rem; } #modside .modbtns .note { font-size: .8rem; } #modside .help::after { left: auto; right: 0; }   /* tips open leftward, over the graph, not off the screen */
   .modcard .controls { gap: .4rem .7rem; } .modcard input.unit { width: 4.2rem; padding: .35rem .5rem; } .modcard button { padding: .4rem .7rem; }
   .help { position: relative; display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font-size: .8rem; font-weight: 600; cursor: help; }
   .help:hover, .help:focus-visible { color: #fff; border-color: var(--accent); background: #1a9fff30; }
@@ -486,6 +491,29 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       </div>
     </div>
     <div class="tipcol">
+      <div class="modstack" id="modside" hidden>
+        <div class="modcard">
+          <div class="modtitle"><b>Shift data</b> <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="Moves the scan by this amount, + or −. Leave the range blank to move everything, or fill in one or both ends to move only that part. Each click adds on to what is already applied, and the range means the wavelengths you see on the graph when you click. Temp shows the scan as it would look cold, and changes the graph as soon as you set it: cooling moves the whole spectrum to shorter wavelengths by the same percentage everywhere. The scan is taken as measured at 22 °C, and Cold shift is how far it moves at −196 °C (liquid nitrogen), in a straight line in between. A 2% shift moves 9500 nm to 9310 nm and 4800 nm to 4704 nm. Reset puts everything back, temperature too.">?</span></div>
+          <div class="modform">
+            <span class="ml">Range</span><span class="mf"><input type="text" id="shfrom" class="unit" placeholder="start" aria-label="Shift only from this X value, in nm"> to <input type="text" id="shto" class="unit" placeholder="end" aria-label="Shift only up to this X value, in nm"> nm</span>
+            <span class="ml">X</span><span class="mf"><input type="text" id="shx" class="unit" placeholder="0" aria-label="Shift X by nm"> nm</span>
+            <span class="ml">Y</span><span class="mf"><input type="text" id="shy" class="unit" placeholder="0" aria-label="Shift Y by percent"> %</span>
+            <span class="ml">Temp</span><span class="mf"><input type="range" id="ctSl" min="-196" max="22" step="1" value="22" aria-label="Temperature, °C" title="Drag from room temperature (22 °C) down to liquid nitrogen (−196 °C)"> <input type="text" id="ctC" class="unit" value="22" aria-label="Temperature, °C"> °C</span>
+            <span class="ml">Cold shift</span><span class="mf" title="How far the whole spectrum moves to shorter wavelengths at −196 °C">−<input type="text" id="ctPct" class="unit" value="2" aria-label="Wavelength shift at −196 °C, percent"> % at −196 °C</span>
+            <span class="ml"></span><span class="mf"><button type="button" id="ctRoom" title="Room temperature, 22 °C (no shift)">22°</button><button type="button" id="ctCold" title="Liquid nitrogen, −196 °C">−196°</button></span>
+            <span class="ml"></span><span class="mf hint note" id="ctNote">At 22 °C, no shift</span>
+          </div>
+          <div class="modbtns"><button type="button" id="shgo">Shift it</button><button type="button" id="shreset">Reset</button><span class="hint note" id="shtotal">No shift applied</span></div>
+        </div>
+        <div class="modcard">
+          <div class="modtitle"><b>Smooth data</b> <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="Replaces each point with the average of its neighbours (a moving average). A wider width is smoother but rounds off sharp edges. Leave the range blank to smooth everything, or fill it in to smooth only a noisy part. Each click smooths again, on top of any shift.">?</span></div>
+          <div class="modform">
+            <span class="ml">Range</span><span class="mf"><input type="text" id="smfrom" class="unit" placeholder="start" aria-label="Smooth only from this X value, in nm"> to <input type="text" id="smto" class="unit" placeholder="end" aria-label="Smooth only up to this X value, in nm"> nm</span>
+            <span class="ml">Width</span><span class="mf"><input type="text" id="smw" class="unit" value="5" aria-label="Smoothing width in points"> points</span>
+          </div>
+          <div class="modbtns"><button type="button" id="smgo">Smooth it</button><button type="button" id="smreset">Reset</button><span class="hint note" id="smnote">No smoothing applied</span></div>
+        </div>
+      </div>
       <div class="livedata" id="liveData" hidden>
         <div class="ldhead"><b>Filter data (nm)</b>
           <select id="ldCurve" aria-label="Which scan's data to show" hidden></select>
@@ -534,25 +562,6 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       <div class="controls modhead">
         <label class="txt"><b>Change</b> <select id="modfile" aria-label="Which CSV the shift and smooth buttons change"></select></label>
         <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="Each CSV keeps its own shifts and smoothing. Pick “All files” to change them together. Your files themselves are never changed.">?</span>
-      </div>
-      <div class="modstack">
-        <div class="modcard">
-          <div class="modtitle"><b>Shift data</b> <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="Moves the scan by this amount, + or −. Leave the range blank to move everything, or fill in one or both ends to move only that part. Each click adds on to what is already applied, and the range means the wavelengths you see on the graph when you click.">?</span></div>
-          <div class="modform">
-            <span class="ml">Range</span><span class="mf"><input type="text" id="shfrom" class="unit" placeholder="start" aria-label="Shift only from this X value, in nm"> to <input type="text" id="shto" class="unit" placeholder="end" aria-label="Shift only up to this X value, in nm"> nm</span>
-            <span class="ml">X</span><span class="mf"><input type="text" id="shx" class="unit" placeholder="0" aria-label="Shift X by nm"> nm</span>
-            <span class="ml">Y</span><span class="mf"><input type="text" id="shy" class="unit" placeholder="0" aria-label="Shift Y by percent"> %</span>
-          </div>
-          <div class="modbtns"><button type="button" id="shgo">Shift it</button><button type="button" id="shreset">Reset</button><span class="hint note" id="shtotal">No shift applied</span></div>
-        </div>
-        <div class="modcard">
-          <div class="modtitle"><b>Smooth data</b> <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="Replaces each point with the average of its neighbours (a moving average). A wider width is smoother but rounds off sharp edges. Leave the range blank to smooth everything, or fill it in to smooth only a noisy part. Each click smooths again, on top of any shift.">?</span></div>
-          <div class="modform">
-            <span class="ml">Range</span><span class="mf"><input type="text" id="smfrom" class="unit" placeholder="start" aria-label="Smooth only from this X value, in nm"> to <input type="text" id="smto" class="unit" placeholder="end" aria-label="Smooth only up to this X value, in nm"> nm</span>
-            <span class="ml">Width</span><span class="mf"><input type="text" id="smw" class="unit" value="5" aria-label="Smoothing width in points"> points</span>
-          </div>
-          <div class="modbtns"><button type="button" id="smgo">Smooth it</button><button type="button" id="smreset">Reset</button><span class="hint note" id="smnote">No smoothing applied</span></div>
-        </div>
       </div>
     </div>
       </div>
@@ -1171,6 +1180,12 @@ let shiftStamp = 0;                              // bumps whenever any scan's sh
 // Each scan (files[i]) keeps its own lists. ds.shifts: one entry per "Shift it" click { a, b, dx, dy } (a..b is the X range moved, as shown on the graph when clicked; dx in nm, dy in %).
 // ds.smooths: one entry per "Smooth it" click { a, b, w } (w is the window in points, odd).
 const rnd = v => +v.toFixed(9);                  // so 1060.3 - 3 shows as 1057.3, not 1057.3000000000002
+// Temperature (Modify tab), the same rule as the Thin Film Suite's designer: cooling a coating moves its whole spectrum to
+// shorter wavelengths by about the same percentage everywhere. A scan (taken at 22 °C) shown at T °C has every wavelength
+// multiplied by 1 − (shift % at −196 °C)/100 × (22 − T)/218, straight-line between 22 °C and −196 °C.
+// 9500 nm with a 2% shift → 9310 nm at −196 °C, 4800 → 4704. ds.tc is each scan's temperature; the shift % is shared.
+var ctPct = 2;
+function tempK(ds) { const t = ds.tc ?? 22; return t === 22 ? 1 : 1 - ctPct / 100 * (22 - t) / 218; }
 function smoothed(v, X, smooths) {               // moving average, each click on top of the last; the window shrinks at the ends of the scan
   for (const s of smooths) {
     const h = s.w >> 1, out = Array.from(v);
@@ -1189,12 +1204,12 @@ function processedY(c, sh, X, smooths) {        // one column after every shift 
   return smoothed(v, X, smooths);
 }
 function shiftedDs(ds) {                         // null when nothing is shifted; else the moved X, the Y shift per point, and the row order if the pieces had to be re-sorted
-  const shifts = ds.shifts;
-  if (!shifts.length) return null;
+  const shifts = ds.shifts, tk = tempK(ds);       // tk: the temperature factor (Modify tab), applied first so shift ranges match the wavelengths on the graph
+  if (!shifts.length && tk === 1) return null;
   if (ds._sh && ds._sh.src === ds.X && ds._sh.stamp === shiftStamp) return ds._sh;
   const X0 = ds.X, n = ds.n, X = new Array(n), dy = new Array(n).fill(0);
   for (let i = 0; i < n; i++) {                  // every click, in order, moves the points that sit inside its range at that moment
-    let x = X0[i];
+    let x = tk === 1 ? X0[i] : rnd(X0[i] * tk);
     for (const s of shifts) if (x >= s.a && x <= s.b) { x = rnd(x + s.dx); dy[i] += s.dy; }
     X[i] = x;
   }
@@ -2407,14 +2422,14 @@ let modSel = "all";                              // which scan the Modify button
 const targets = () => modSel === "all" || files.length < 2 ? files : files.filter(f => f.id === +modSel);
 function refreshModFile() {                      // keep the "Change" menu in step with the loaded scans
   const sel = $("modfile"); sel.innerHTML = "";
-  if (!files.length) { showShift(); showSmooth(); return; }
+  if (!files.length) { showShift(); showSmooth(); showTemp(); return; }
   files.forEach((f, i) => sel.add(new Option(f.fname + (i ? "" : " (main)"), f.id)));
   if (files.length > 1) sel.add(new Option("All files", "all"));
   if (files.length < 2) modSel = String(files[0].id);
   else if (modSel !== "all" && !files.some(f => f.id === +modSel)) modSel = "all";
-  sel.value = modSel; showShift(); showSmooth();
+  sel.value = modSel; showShift(); showSmooth(); showTemp();
 }
-$("modfile").onchange = () => { modSel = $("modfile").value; showShift(); showSmooth(); };
+$("modfile").onchange = () => { modSel = $("modfile").value; showShift(); showSmooth(); showTemp(); };
 const shifted = (whole = 0) => {                // an unzoomed view re-fits the moved data; a zoomed view follows a whole-data X move and otherwise stays put
   shiftStamp++; showShift();
   if (view) { if (!zoomed) view = baseView(); else if (whole) view = { a: view.a + whole, b: view.b + whole }; draw(); }
@@ -2434,7 +2449,7 @@ $("shgo").onclick = () => {
   const s = { ...r, dx, dy }, t = targets(); t.forEach(f => f.shifts.push({ ...s }));
   shifted(t.length === 1 && isWhole(s) ? dx : 0);
 };
-$("shreset").onclick = () => { for (const id of ["shfrom", "shto", "shx", "shy"]) $(id).value = ""; targets().forEach(f => f.shifts = []); shifted(); };
+$("shreset").onclick = () => { for (const id of ["shfrom", "shto", "shx", "shy"]) $(id).value = ""; targets().forEach(f => f.shifts = []); showShift(); setTemp(22); };   // the temperature goes back to 22 °C too
 
 const smoothed1 = () => { shiftStamp++; showSmooth(); if (view) draw(); };
 $("smgo").onclick = () => {
@@ -2445,6 +2460,35 @@ $("smgo").onclick = () => {
   targets().forEach(f => f.smooths.push({ ...r, w })); smoothed1();
 };
 $("smreset").onclick = () => { for (const id of ["smfrom", "smto"]) $(id).value = ""; $("smw").value = "5"; targets().forEach(f => f.smooths = []); smoothed1(); };
+
+// Temperature: live, like the suite. The boxes show the first chosen scan's temperature; changing them sets every chosen scan.
+function showTemp() {
+  const t = targets(), f = t[0], tc = f ? f.tc ?? 22 : +$("ctC").value || 22;
+  if (document.activeElement !== $("ctC")) $("ctC").value = tc;
+  if (document.activeElement !== $("ctSl")) $("ctSl").value = Math.min(22, Math.max(-196, tc));
+  const deg = c => String(Math.round(c)).replace("-", "−");
+  const line = g => { const k = tempK(g), sh = (1 - k) * 100;
+    return Math.abs(sh) < 0.0005 ? `At ${deg(g.tc ?? 22)} °C, no shift` : `At ${deg(g.tc)} °C: ${sh > 0 ? "−" : "+"}${Math.abs(sh).toFixed(2)}% (×${k.toFixed(4)})`; };
+  $("ctNote").textContent = !t.length ? "At 22 °C, no shift" : t.length === 1 ? line(f) : t.map(g => g.fname + " — " + line(g)).join("\n");
+}
+function setTemp(v) {                            // v: °C for the chosen scans, or undefined to just re-apply (the shift % changed)
+  const t = targets(), main = files[0], before = main ? tempK(main) : 1;
+  if (v !== undefined) {
+    let c = Number(String(v).trim().replace("−", "-")); if (!isFinite(c)) return;
+    c = Math.min(300, Math.max(-273, c)); t.forEach(f => f.tc = c);
+    if (main && t.includes(main)) { $("tempC").value = Math.round(c); $("tempC").dispatchEvent(new Event("input")); }   // the report's Temp label follows the main scan
+  }
+  shiftStamp++; showTemp();
+  if (view) { if (!zoomed) view = baseView(); else if (t.length === 1 && main && t[0] === main) { const r = tempK(main) / before; view = { a: view.a * r, b: view.b * r }; } draw(); }   // a zoomed view follows the main scan
+}
+try { const v = localStorage.getItem("tfd.tempPct"); if (v !== null && v !== "") $("ctPct").value = v; } catch (e) {}   // the shift % you used last (shared with the suite)
+const readPct = () => { const p = Number($("ctPct").value.trim()); ctPct = isFinite(p) ? Math.min(20, Math.max(0, p)) : 0; };
+readPct();
+$("ctPct").addEventListener("input", () => { readPct(); try { localStorage.setItem("tfd.tempPct", $("ctPct").value); } catch (e) {} setTemp(); });
+$("ctC").addEventListener("input", () => setTemp($("ctC").value));
+$("ctSl").addEventListener("input", () => { $("ctC").value = $("ctSl").value; setTemp($("ctSl").value); });
+$("ctRoom").onclick = () => setTemp(22);
+$("ctCold").onclick = () => setTemp(-196);
 addEventListener("resize", draw);
 {                                             // the Settings panel: click anywhere else or press Escape to close it
   const btn = $("setBtn"), box = $("setBox"), open = on => { box.hidden = !on; btn.setAttribute("aria-expanded", on); };
@@ -2476,6 +2520,7 @@ function showTab(id, remember = true) {
   if (id !== "play") fxLeave();                  // the Play tab's effects stop, and the real numbers come back, when you leave it
   TABS.forEach(b => { const on = b.dataset.tab === id; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.dataset.tab !== id);
+  $("modside").hidden = id !== "modify"; document.querySelector(".plotrow").classList.toggle("modon", id === "modify");   // Shift, Smooth and Temperature live beside the graph
   draw();
   $("xlim").style.visibility = $("ylim").style.visibility = id === "modify" ? "" : "hidden";   // X and Y min / max only show on the Modify tab
   $("notesBox").style.display = $("notesBox").nextElementSibling.style.display = id === "data" ? "" : "none";   // Conditions (and the tip under them) only on the Data tab (their space stays reserved so nothing shifts)
