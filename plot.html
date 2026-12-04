@@ -148,7 +148,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .plotwrap { display: grid; grid-template-columns: 6.2rem 1fr; gap: .4rem .5rem; }
   .plotwrap input { width: 100%; min-width: 0; }
   .readout { visibility: visible; flex: 1; min-width: 0; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: .15rem 1.1rem; min-height: 1.9rem; padding: .2rem .55rem; font-size: .9rem; color: var(--text); border: 1px solid var(--line); border-radius: 4px; font-variant-numeric: tabular-nums; }   /* the hover values, outside the graph */
-  .readout .ro { display: inline-flex; align-items: center; gap: .35rem; } .readout .rohint { color: var(--muted); }
+  .readout .ro { display: inline-flex; align-items: center; gap: .35rem; } .readout.empty { visibility: hidden; }
   .readout .roval { font-size: 1.35rem; line-height: 1.2; white-space: nowrap; }   /* the numbers you came for */
   .ylim { display: flex; flex-direction: column; justify-content: space-between; }
   .xlim { grid-column: 2; display: flex; justify-content: space-between; align-items: center; gap: .6rem; } .xlim .lim { flex: none; }
@@ -1802,7 +1802,7 @@ function setReadout(lines) {                     // the same values as the flag,
   const ro = $("readout"), mk = (cls, text) => { const e = document.createElement("span"); e.className = cls; e.textContent = text; return e; };
   if (lines.length) ro.style.minHeight = "";     // measure afresh each time, so the bar can shrink as well as grow
   ro.replaceChildren();
-  if (!lines.length) ro.append(mk("rohint", "Point at the graph to read its values here."));
+  ro.classList.toggle("empty", !lines.length);   // nothing to read: the bar hides but keeps its place, so nothing moves
   lines.forEach((l, i) => {
     const item = mk("ro", "");
     if (i) { const sw = mk("sw", ""); sw.style.background = l.c; item.append(sw); }
@@ -1900,7 +1900,26 @@ function detectType(s) {                         // look at the whole scan (not 
   return start === "low" ? (n % 2 ? "lwp" : "band") : (n % 2 ? "swp" : "notch");
 }
 const effType = s => RPT_TYPE !== "auto" ? RPT_TYPE : ftype() !== "none" ? ftype() : detectType(s);   // your pick, else the Filter tab's choice, else what the scan looks like
-function reportEdges(s) {                        // where the scan crosses 80%, 50% and 5% of its peak: the first rising crossing and the last falling one, going up in wavelength (null if no positive peak)
+function mainEdge(s, type) {                     // a long- or short-wave pass: the edge of its main band (the widest stretch above half of the peak), so leaks farther away don't count
+  const pts = []; for (let i = 0; i < s.n; i++) { const y = s.c.v[i]; if (isFinite(y)) pts.push([s.X[i], y]); }
+  if (pts.length < 5) return null; if (pts[pts.length - 1][0] < pts[0][0]) pts.reverse();   // short wavelength to long
+  let pk = -Infinity; for (const q of pts) pk = Math.max(pk, q[1]); if (!(pk > 0)) return null;
+  let best = null, a = -1;
+  for (let i = 0; i <= pts.length; i++) {
+    const on = i < pts.length && pts[i][1] >= pk * .5;
+    if (on && a < 0) a = i;
+    if (!on && a >= 0) { const w = pts[i - 1][0] - pts[a][0]; if (!best || w > best.w) best = { a, b: i - 1, w }; a = -1; }
+  }
+  let top = -Infinity, e = {}; for (let i = best.a; i <= best.b; i++) top = Math.max(top, pts[i][1]);   // the peak of the main band: 100% for the points below
+  const out = type === "lwp" ? -1 : 1, i0 = type === "lwp" ? best.a : best.b;   // out: the way that leaves the band
+  const at = (i, j, thr) => pts[i][0] + (thr - pts[i][1]) / (pts[j][1] - pts[i][1]) * (pts[j][0] - pts[i][0]);
+  for (const p of [80, 50, 5]) {                 // from the start of the band, walk outward if the curve is already above the level, inward if it isn't yet
+    const thr = top * p / 100, above = pts[i0][1] >= thr, step = above ? out : -out; e[p] = null;
+    for (let i = i0; pts[i + step]; i += step) if ((pts[i + step][1] >= thr) !== above) { e[p] = at(i, i + step, thr); break; }
+  }
+  return { pk: top, e };
+}
+function reportEdges(s, type = effType(s)) {                        // where the scan crosses 80%, 50% and 5% of its peak: the first rising crossing and the last falling one, going up in wavelength (null if no positive peak). A long- or short-wave pass uses the edge of its main band instead (mainEdge)
   const out = { pk: NaN, rise: {}, fall: {} };
   for (const p of [80, 50, 5]) {
     const e = edgePts(s, p); if (!e) return null;
@@ -1909,6 +1928,8 @@ function reportEdges(s) {                        // where the scan crosses 80%, 
     const rs = e.pts.filter(c => c.up === asc).map(c => c.x), fs = e.pts.filter(c => c.up !== asc).map(c => c.x);
     out.rise[p] = rs.length ? rs.reduce((m, v) => Math.min(m, v)) : null; out.fall[p] = fs.length ? fs.reduce((m, v) => Math.max(m, v)) : null;
   }
+  const M = type === "lwp" || type === "swp" ? mainEdge(s, type) : null;
+  if (M) { out.pk = M.pk; out[type === "lwp" ? "rise" : "fall"] = M.e; }
   return out;
 }
 const edgeSlope = d => d[80] != null && d[50] != null && d[5] != null && d[50] !== 0 ? Math.abs(d[80] - d[5]) / Math.abs(d[50]) * 100 : null;   // slope = (80% point - 5% point) / 50% point, as a percent
@@ -1923,7 +1944,7 @@ function fdRows(type, s) {                       // the rows for this kind of fi
     return [{ l: "C W/L", v: nm(n.cwl) }, { l: "Width", v: nm(n.bw) }, { l: "OD", v: n.od == null ? "–" : n.od.toFixed(2) },
             { l: "Base " + M, v: n.base.toFixed(2) + U }, { l: "Min " + M, v: n.dip.toFixed(2) + U }, { l: "Min at", v: nm(n.dipx) }];
   }
-  const pkL = "Peak " + M, E = reportEdges(s); if (!E) return [{ l: pkL, v: "–" }];
+  const pkL = "Peak " + M, E = reportEdges(s, type); if (!E) return [{ l: pkL, v: "–" }];
   const peak = { l: pkL, v: E.pk.toFixed(2) + U }, side = d => [5, 50, 80].map(p => [p + "%", nm(d[p])]);
   if (type === "band") {
     const lo = E.rise[50], hi = E.fall[50], ok = lo != null && hi != null;
