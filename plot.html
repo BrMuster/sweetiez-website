@@ -1415,8 +1415,9 @@ function specTable(S) {
     if (r) { const res = tr.lastChild; res.className = r.pass ? "pass" : "fail"; }
   }));
 }
-let pics = [], picHov = -1;                      // pictures pasted onto the graph: { img, fx, fy, fw, ar }, placed and sized as fractions of the plot area so they print in the same spot
-const picRect = p => ({ x: G.L + p.fx * G.pw, y: G.T + p.fy * G.ph, w: p.fw * G.pw, h: p.fw * G.pw * p.ar });
+let pics = [], picHov = -1;                      // pictures pasted onto the graph: { img, fx, fy, fw, fh, ar }, the box they sit in, as fractions of the plot area so they print in the same spot
+const picRect = p => { const bw = p.fw * G.pw, bh = (p.fh ?? p.fw * G.pw * p.ar / G.ph) * G.ph, w = Math.min(bw, bh / p.ar), h = w * p.ar;   // the printed graph is a different shape, so the picture fits inside its box (centred) and never covers anything it didn't cover on screen
+  return { x: G.L + p.fx * G.pw + (bw - w) / 2, y: G.T + p.fy * G.ph + (bh - h) / 2, w, h }; };
 const picAt = e => {                             // which picture (and which part of it) is under the pointer
   if (!view || !pics.length) return null;
   const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
@@ -1428,10 +1429,11 @@ const picAt = e => {                             // which picture (and which par
 };
 function dragPic(e, h) {                         // drag the picture to move it, or its bottom-right corner to resize it (it keeps its shape)
   cv.setPointerCapture(e.pointerId); drag = true; hov = null;
-  const p = pics[h.i], sx = e.clientX, sy = e.clientY, f0 = { ...p };
+  const p = pics[h.i], r0 = picRect(p); Object.assign(p, { fx: (r0.x - G.L) / G.pw, fy: (r0.y - G.T) / G.ph, fw: r0.w / G.pw, fh: r0.h / G.ph });   // its box hugs the picture again before it moves
+  const sx = e.clientX, sy = e.clientY, f0 = { ...p };
   const move = ev => { const dx = (ev.clientX - sx) / G.pw, dy = (ev.clientY - sy) / G.ph;
-    if (h.part === "grip") p.fw = Math.max(.03, Math.min(f0.fw + dx, 1 - p.fx, (1 - p.fy) * G.ph / (G.pw * p.ar)));   // grows no further than the edge of the graph
-    else { p.fx = Math.min(Math.max(0, f0.fx + dx), 1 - p.fw); p.fy = Math.min(Math.max(0, f0.fy + dy), Math.max(0, 1 - p.fw * G.pw * p.ar / G.ph)); }   // stays inside the graph, so its X and corner are always reachable
+    if (h.part === "grip") p.fw = Math.max(.03, Math.min(f0.fw + dx, 1 - p.fx, (1 - p.fy) * G.ph / (G.pw * p.ar))), p.fh = p.fw * G.pw * p.ar / G.ph;   // grows no further than the edge of the graph
+    else { p.fx = Math.min(Math.max(0, f0.fx + dx), 1 - p.fw); p.fy = Math.min(Math.max(0, f0.fy + dy), Math.max(0, 1 - p.fh)); }   // stays inside the graph, so its X and corner are always reachable
     redraw(); };
   const up = () => { cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up); cv.removeEventListener("pointercancel", up); drag = false; redraw(true); };
   cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
@@ -1440,7 +1442,7 @@ function pastePic(blob) {                        // a screenshot from the clipbo
   if (!view) return say("Load a scan first, then paste the picture onto its graph.");
   const img = new Image();
   img.onload = () => { const ar = img.naturalHeight / img.naturalWidth; let fw = Math.min(.45, img.naturalWidth / G.pw); if (fw * G.pw * ar > G.ph * .6) fw = G.ph * .6 / (G.pw * ar);
-    pics.push({ img, fx: .03, fy: .03, fw, ar }); draw(); say("Picture pasted. Drag it to move it, drag its bottom-right corner to resize it, and click its X to remove it."); };
+    pics.push({ img, fx: .03, fy: .03, fw, fh: fw * G.pw * ar / G.ph, ar }); draw(); say("Picture pasted. Drag it to move it, drag its bottom-right corner to resize it, and click its X to remove it."); };
   img.onerror = () => say("That picture couldn't be read."); img.src = URL.createObjectURL(blob);
 }
 let measBoxes = [];                              // where each measurement's label was drawn, so it can be grabbed and moved
@@ -1644,8 +1646,10 @@ function render() {
   const seg = (l, c, w, dash) => { ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();   // drawn lines stay inside the plot area
     ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.setLineDash(dash ? [9, 7] : []);
     ctx.beginPath(); ctx.moveTo(px(l.x1), py(l.y1)); ctx.lineTo(px(l.x2), py(l.y2)); ctx.stroke(); ctx.restore(); };
+  const rmode = light ? $("prshade").value : "shade";                   // the printed report can shade, outline, or skip the ranges
+  if (rmode === "shade") ranges.forEach((r, k) => { if (r && shown[k]) { ctx.fillStyle = RC[k] + "2e"; ctx.fillRect(px(r.a), T, px(r.b) - px(r.a), ph); } });   // range shading goes under pasted pictures, so they keep their true colours
   pics.forEach((p, i) => { const r = picRect(p);
-    ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip(); ctx.drawImage(p.img, r.x, r.y, r.w, r.h);
+    ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.drawImage(p.img, r.x, r.y, r.w, r.h);   // smooth, sharp scaling for the bigger printed picture
     if (!light && i === picHov && !drag) {                            // handles: a dashed frame, an X to remove it and a corner to resize it
       ctx.strokeStyle = "#1a9fff"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.strokeRect(r.x + .5, r.y + .5, r.w - 1, r.h - 1); ctx.setLineDash([]);
       ctx.fillStyle = "#d9322b"; ctx.beginPath(); ctx.arc(r.x + r.w - 11, r.y + 11, 8, 0, 7); ctx.fill();
@@ -1692,11 +1696,9 @@ function render() {
       }
     }
   }
-  const rmode = light ? $("prshade").value : "shade";                   // the printed report can shade, outline, or skip the ranges
   ranges.forEach((r, k) => {                                           // the highlighted ranges, numbered
     if (!r || rmode === "none" || !shown[k]) return;
     const x0 = px(r.a), x1 = px(r.b);
-    if (rmode === "shade") { ctx.fillStyle = RC[k] + "2e"; ctx.fillRect(x0, T, x1 - x0, ph); }
     ctx.strokeStyle = RC[k]; ctx.lineWidth = light ? 1.5 : k === cur ? 2.5 : 1; ctx.strokeRect(x0, T, x1 - x0, ph);
     ctx.fillStyle = RC[k]; ctx.font = "bold 14px system-ui"; ctx.textAlign = "left"; ctx.textBaseline = "top";
     ctx.fillText(k + 1, Math.max(x0, L) + 5, T + 4);
