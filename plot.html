@@ -542,6 +542,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       <button type="button" class="tab" role="tab" data-tab="data">Data</button>
       <button type="button" class="tab" role="tab" data-tab="modify">Modify</button>
       <button type="button" class="tab" role="tab" data-tab="ranges">Ranges</button>
+      <button type="button" class="tab" role="tab" data-tab="draw">Draw</button>
       <button type="button" class="tab" role="tab" data-tab="specs">Specs</button>
       <button type="button" class="tab" role="tab" data-tab="export">Export</button>
       <button type="button" class="tab" role="tab" data-tab="ocr">Image to Text</button>
@@ -669,6 +670,49 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       <p class="hint">Tick what each range should show. The boxes on the right fill in by themselves (point at a Min or Max box to see where it is). O.D. adds the optical density beside each number, without changing the graph.</p>
     </div>
 
+    <div class="panel" data-tab="draw" hidden>
+      <style>
+        .drawbox { display: grid; gap: .55rem; }
+        #dTools { --c: var(--accent); gap: .35rem; flex-wrap: wrap; }
+        #dTools .dtool { display: inline-flex; align-items: center; padding: .3rem .7rem; }
+        #dOpts [hidden] { display: none !important; }
+        #dOpts .dcol { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+        .dsw { display: inline-flex; flex-wrap: wrap; gap: .3rem; } .dsw .sw2 { box-shadow: inset 0 0 0 1px #8889; }
+        #dColor { width: 2.1rem; height: 1.7rem; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+        #dOpts input[type=range] { width: 7.5rem; }
+        .dval { display: inline-block; min-width: 3.2rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+        .dtext { position: fixed; z-index: 45; margin: 0; padding: 2px 3px; min-width: 4rem; background: #8882; border: 1px dashed var(--accent); border-radius: 3px; outline: none; resize: none; overflow: hidden; white-space: pre; line-height: 1.25; }
+        @media print { .dtext { display: none !important; } }
+      </style>
+      <div class="drawbox">
+        <div class="bar" id="dTools" role="toolbar" aria-label="Drawing tools"></div>
+        <div class="anfont" id="dOpts">
+          <span class="dcol" data-for="pen hl line arrow rect ellipse text"><b>Color</b> <span class="dsw" id="dSw" role="group" aria-label="Colors"></span> <input type="color" id="dColor" title="Pick any color you like" aria-label="Pick any color"></span>
+          <label data-for="pen hl line arrow rect ellipse">Thickness <input type="range" id="dWidth" min="1" max="40" step="1"><span class="dval" id="dWidthV"></span></label>
+          <label data-for="pen hl line arrow rect ellipse text">Opacity <input type="range" id="dAlpha" min="10" max="100" step="5"><span class="dval" id="dAlphaV"></span></label>
+          <label data-for="pen line arrow rect ellipse">Line <select id="dDash"><option value="solid">solid</option><option value="dash">dashed</option><option value="dot">dotted</option><option value="dashdot">dash-dot</option></select></label>
+          <label data-for="rect ellipse">Fill <select id="dFill"><option value="none">none</option><option value="light">light tint</option><option value="solid">solid</option></select></label>
+          <label data-for="pen hl line arrow" title="What holding Shift does while you draw a line: keep it straight at any angle, or lock it to steps of this many degrees. The angle shows beside the line as you drag.">Shift snaps to <select id="dSnap"><option value="0">any angle (just straight)</option><option value="1">1° steps</option><option value="5">5° steps</option><option value="15">15° steps</option><option value="45">45° (flat, upright, diagonal)</option><option value="90">90° (flat or upright only)</option></select></label>
+          <label data-for="arrow">Arrowhead <select id="dHead"><option value="end">at the end</option><option value="start">at the start</option><option value="both">both ends</option></select></label>
+          <label data-for="text">Size <input type="range" id="dSize" min="10" max="72" step="1"><span class="dval" id="dSizeV"></span></label>
+          <label data-for="text"><input type="checkbox" id="dBold"> Bold</label>
+          <label data-for="text"><input type="checkbox" id="dItal"> Italic</label>
+          <label data-for="text" title="A box in the graph's own background color behind the words, so they stay readable over the scan"><input type="checkbox" id="dBg"> Box behind text</label>
+          <label data-for="pen hl line arrow rect ellipse text" title="The data: the drawing moves and stretches with the scan when you zoom, so a circle stays around the same dip. The graph frame: it stays in the same spot on the graph whatever you zoom to.">Sticks to <select id="dPin"><option value="data">the data (moves when you zoom)</option><option value="frame">the graph frame (stays put)</option></select></label>
+        </div>
+        <p class="hint" id="dTip"></p>
+        <div class="bar">
+          <button type="button" id="dUndo" title="Undo (Ctrl+Z)">Undo</button>
+          <button type="button" id="dRedo" title="Redo (Ctrl+Y)">Redo</button>
+          <button type="button" id="dDelSel" title="Remove the picked drawing (Delete key)">Delete picked</button>
+          <button type="button" id="dClear" title="Remove every drawing (Undo brings them back)">Clear all drawings</button>
+          <label><input type="checkbox" id="dShow"> Show drawings</label>
+          <label><input type="checkbox" id="dPrint"> Print them on the report</label>
+        </div>
+        <p class="hint">Pick a tool and drag on the graph, like in Paint. <b>Shift</b> snaps lines to the angle step you choose (any angle, 1°, 5°, 15°, 45° or 90°) and makes perfect squares and circles; <b>Ctrl</b> draws a box or circle out from its center. Right-drag still zooms. Keys: V select, P pen, H highlighter, L line, A arrow, B box, O circle, T text, E eraser, Ctrl+Z undo, Ctrl+Y redo. Drawings are cleared with the graph and are not kept when you close the page.</p>
+      </div>
+    </div>
+
     <div hidden><input type="checkbox" id="anShow" checked><input type="checkbox" id="anReport" checked><button type="button" id="anClear" disabled></button><div id="anList"></div></div>   <!-- notes are added, moved and deleted on the graph itself (right-click) -->
     <div class="panel" data-tab="specs" hidden>
       <div class="specbox">
@@ -692,6 +736,18 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
           <span class="hint">Columns: Set, From, To, Measure, Condition, Value, Type, Tolerance. One row per spec.</span>
         </div>
         <div id="specRows"></div>
+        <div class="bar" id="specLook"><b>On the graph</b>
+          <label title="Writes PASS (green) or FAIL (red) beside each spec on the graph and the printed report. With several scans it says how many failed."><input type="checkbox" id="spPF"> Show PASS / FAIL</label>
+          <label title="Spec lines turn green when the scan passes and red when it fails"><input type="checkbox" id="spCol"> Color lines green / red</label>
+          <label class="txt">Label <select id="spLbl" aria-label="What each spec's label says"><option value="full">full spec</option><option value="value">value only</option><option value="none">hidden</option></select></label>
+          <label class="txt">Text size <input type="range" id="spSize" min="9" max="32" step="1" aria-label="Spec text size"> <span class="dval" id="spSizeV"></span></label>
+          <label class="txt">Style <select id="spWt" aria-label="Spec text weight"><option value="400">regular</option><option value="600">semibold</option><option value="700">bold</option></select></label>
+          <label><input type="checkbox" id="spIt"> Italic</label>
+          <label class="txt">Text color <select id="spTc" aria-label="Spec text color"><option value="line">same as the line</option><option value="custom">pick a color</option></select> <input type="color" id="spTcC" aria-label="Spec text color"></label>
+          <label class="txt">Line thickness <input type="range" id="spLw" min="1" max="8" step="0.5" aria-label="Spec line thickness"> <span class="dval" id="spLwV"></span></label>
+          <label title="A box in the graph's background color behind the words, so they read clearly over the scan"><input type="checkbox" id="spBox"> Box behind text</label>
+          <button type="button" id="spReset" title="Put the spec look back to how it started">Default look</button>
+        </div>
         <div class="bar"><b>Draw on the graph</b>
           <label class="txt">Ctrl + drag draws
             <select id="drawAs" aria-label="What Ctrl and drag on the graph draws">
@@ -1460,6 +1516,12 @@ function dragMeas(e, b) {                        // drag a measurement's label s
   cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
 }
 let lines = [], ldrag = null;                    // drawn lines: { x1, y1, x2, y2, dash }; ldrag is the one being dragged out right now (screen only)
+// Draw tab state (declared up here because showTab and render use it while the page loads)
+let shapes = [], dsel = null, dHov = null, dcur = null, dEdit = null, dUndo = [], dRedo = [], dTab = "";   // shapes: { t (tool), pin ("data" or "frame"), pts [[x, y]...], style... }
+const DOPT = { tool: "pen", c: "#ff3b30", w: 3, a: 100, dash: "solid", fill: "none", head: "end", fs: 18, b: false, it: false, bg: false, pin: "data", show: true, print: true, snap: 45 };   // snap: the angle step Shift locks lines to (0 = any angle, just straight)   // the Draw tab's settings, remembered in this browser
+try { Object.assign(DOPT, JSON.parse(localStorage.getItem("plotDrawOpt") || "{}")); } catch (e) {}
+const SPOPT = { pf: true, col: true, lbl: "full", fs: 14, wt: "600", it: false, tc: "line", tcc: "#ffffff", lw: 2.5, box: false };   // how specs look on the graph (Specs tab, "On the graph"), remembered in this browser
+try { Object.assign(SPOPT, JSON.parse(localStorage.getItem("plotSpecLook") || "{}")); } catch (e) {}
 function renderLines() {                         // one row per drawn line, under the spec rows
   const box = $("lineRows"); box.innerHTML = "";
   lines.forEach((l, k) => {
@@ -1635,13 +1697,25 @@ function render() {
     if (!specOK(sp) || !specShown(sp) || isNmSpec(sp)) continue;
     const yv = specPlot(sp); if (!isFinite(yv)) continue;
     const x0 = px(Math.min(+sp.a, +sp.b)), x1 = px(Math.max(+sp.a, +sp.b)), Y = py(yv), up = (sp.op === "ge") !== ((sp.meas === "OD") !== odOn()) ? -1 : 1;   // ticks point to the passing side (O.D. runs the other way from percent)
-    ctx.strokeStyle = ctx.fillStyle = sp.kind === "best" ? "#4cd964" : P.spec; ctx.lineWidth = 2.5; ctx.lineCap = "round";
-    ctx.setLineDash(sp.kind === "avg" || sp.kind === "best" ? [0.1, 6] : []);
+    const res = SPOPT.pf || SPOPT.col ? specRes(sp, S) : null, lt = isLightBg(P.bg), GRN = lt ? "#0a8a2a" : "#4cd964", RED = lt ? "#d0202a" : "#ff5a7a";   // darker green and red on a light graph or paper
+    const lineC = sp.kind === "best" ? "#4cd964" : SPOPT.col && res ? (res.pass ? GRN : RED) : P.spec, lw = +SPOPT.lw;
+    ctx.strokeStyle = ctx.fillStyle = lineC; ctx.lineWidth = lw; ctx.lineCap = "round";
+    ctx.setLineDash(sp.kind === "avg" || sp.kind === "best" ? [0.1, Math.max(6, lw * 2.4)] : []);
     ctx.beginPath(); ctx.moveTo(x0, Y); ctx.lineTo(x1, Y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, Y); ctx.lineTo(x0, Y + up * 9); ctx.moveTo(x1, Y); ctx.lineTo(x1, Y + up * 9); ctx.stroke();
-    ctx.lineCap = "butt"; ctx.font = "600 14px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = up < 0 ? "bottom" : "top";
-    const cx = Math.min(Math.max((Math.max(x0, L) + Math.min(x1, L + pw)) / 2, L + 60), L + pw - 60);
-    ctx.fillText(specName(sp), cx, Y + up * 6);
+    const tk = Math.max(9, lw * 3); ctx.lineWidth = Math.max(1.5, lw * .8); ctx.beginPath(); ctx.moveTo(x0, Y); ctx.lineTo(x0, Y + up * tk); ctx.moveTo(x1, Y); ctx.lineTo(x1, Y + up * tk); ctx.stroke();
+    ctx.lineCap = "butt";
+    const lbl = SPOPT.lbl === "none" ? "" : SPOPT.lbl === "value" ? (sp.op === "ge" ? "≥ " : "≤ ") + fmt(+sp.v) + (sp.meas === "OD" ? " O.D." : yU()) : specName(sp);
+    const word = SPOPT.pf && res ? res.word + (res.n > 1 ? (res.pass ? " (all " + res.n + ")" : " (" + (res.n - res.np) + " of " + res.n + ")") : "") : "";   // several scans: how many failed
+    if (lbl || word) {
+      const fs = +SPOPT.fs, sty = SPOPT.it ? "italic " : "", f1 = sty + SPOPT.wt + " " + fs + "px system-ui", f2 = sty + "800 " + fs + "px system-ui", gap = lbl && word ? fs * .6 : 0;
+      ctx.font = f1; const w1 = lbl ? ctx.measureText(lbl).width : 0; ctx.font = f2; const w2 = word ? ctx.measureText(word).width : 0, tw = w1 + gap + w2;
+      let ud = up; if (ud < 0 && Y - 6 - fs * 1.3 < T) ud = 1; else if (ud > 0 && Y + 6 + fs * 1.3 > T + ph) ud = -1;   // near the top or bottom edge: the words go on the other side so they stay on the graph
+      const cx = Math.min(Math.max((Math.max(x0, L) + Math.min(x1, L + pw)) / 2, L + tw / 2 + 4), L + pw - tw / 2 - 4), sx = cx - tw / 2, ty = Y + ud * 6;
+      ctx.textAlign = "left"; ctx.textBaseline = ud < 0 ? "bottom" : "top";
+      if (SPOPT.box) { const h = fs * 1.3, by = ud < 0 ? ty - h + 1 : ty - 1; ctx.save(); ctx.globalAlpha = .88; ctx.fillStyle = P.bg; ctx.fillRect(sx - 5, by, tw + 10, h); ctx.restore(); }   // a box behind, so the words read clearly over the scan
+      if (lbl) { ctx.font = f1; ctx.fillStyle = SPOPT.tc === "custom" ? SPOPT.tcc : lineC; ctx.fillText(lbl, sx, ty); }
+      if (word) { ctx.font = f2; ctx.fillStyle = res.pass ? GRN : RED; ctx.fillText(word, sx + w1 + gap, ty); }
+    }
   }
   const seg = (l, c, w, dash) => { ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();   // drawn lines stay inside the plot area
     ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.setLineDash(dash ? [9, 7] : []);
@@ -1678,6 +1752,7 @@ function render() {
     if (!light && l !== ldrag && l === measHov) { ctx.fillStyle = "#d9322b"; ctx.beginPath(); ctx.arc(bx, by, 7, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx - 2.6, by - 2.6); ctx.lineTo(bx + 2.6, by + 2.6); ctx.moveTo(bx + 2.6, by - 2.6); ctx.lineTo(bx - 2.6, by + 2.6); ctx.stroke(); } };   // across on top, up or down underneath
   if (!signalMode) for (const l of lines) { seg(l, P.title, l.meas ? 2 : 2.5, l.dash); if (l.meas) measLabel(l, P.title); }
   if (ldrag && !light) { seg(ldrag, "#f5a623", 2, true); if (ldrag.meas) measLabel(ldrag, "#f5a623"); }   // the line while you drag it out
+  drawShapes(P);                                                       // the Draw tab's pen strokes, arrows, boxes and text
   for (const { p, li } of levels()) for (const s of S) {               // edge points: faint dashed level line + a marker at each crossing
     const e = edgePts(s, p); if (!e) continue;
     const yl = ty(e.thr); if (!isFinite(yl)) continue;
@@ -2383,9 +2458,10 @@ cv.addEventListener("pointermove", e => {
   const pc = picAt(e), ph0 = pc ? pc.i : -1; if (ph0 !== picHov) { picHov = ph0; redraw(); }
   const mh0 = measHit(e), mv = mh0 ? mh0.l : null; if (mv !== measHov) { measHov = mv; redraw(); }   // the red X shows on the measurement you point at
   const nh = noteHit(e); cv.style.cursor = !nh && measHit(e) ? (measHit(e).part === "x" ? "pointer" : "move") : !nh && pc ? (pc.part === "x" ? "pointer" : pc.part === "grip" ? "nwse-resize" : "move") : nh ? (nh.part === "dot" ? "grab" : nh.part === "grip" ? "nwse-resize" : "move") : xBtnAt(e) >= 0 || okBtnAt(e) >= 0 ? "pointer" : bandAt(e) >= 0 ? "zoom-in" : "crosshair";           // hint: a click here zooms
+  if (dTab === "draw" && !signalMode) drawHover(e);                  // the Draw tab sets its own pointer and hover outline
   const f = frac(e); hov = f >= 0 && f <= 1 ? view.a + f * (view.b - view.a) : null; redraw();
 });
-cv.addEventListener("pointerleave", () => { hov = null; picHov = -1; measHov = null; redraw(); });
+cv.addEventListener("pointerleave", () => { hov = null; picHov = -1; measHov = null; dHov = null; redraw(); });
 
 const yAt = e => G.hi - Math.min(1, Math.max(0, (e.clientY - cv.getBoundingClientRect().top - G.T) / G.ph)) * (G.hi - G.lo);
 const yText = v => String(+v.toPrecision(6));
@@ -2427,6 +2503,7 @@ function lineDraw(e) {                          // Ctrl + drag: draw a line (or 
 cv.addEventListener("contextmenu", e => e.preventDefault());
 cv.addEventListener("pointerdown", e => {
   if (!view) return;
+  if (dTab === "draw" && e.button === 0 && !signalMode) return drawDown(e);   // Draw tab: a left drag draws (right-drag still zooms)
   if (e.button === 2 || (signalMode && e.button === 0)) return boxZoom(e);   // a signal file has no ranges, so a plain drag zooms too
   if (e.button !== 0) return;
   if (e.ctrlKey) return lineDraw(e);
@@ -2453,7 +2530,8 @@ function resetView() {                           // Reset view button and double
   view = baseView(); zoomed = false; draw();
 }
 $("reset").onclick = resetView;
-cv.addEventListener("dblclick", e => { const m = measHit(e); if (m) { delete m.l.ox; delete m.l.oy; return redraw(true); }   // double-click a measurement's label: back to its own spot
+cv.addEventListener("dblclick", e => { if (dTab === "draw" && !signalMode) { const h = shapeAt(cvXY(e)); if (h && h.t === "text") editText(h); return; }   // Draw tab: double-click text to change it (no view reset, so quick clicks don't jump the graph)
+  const m = measHit(e); if (m) { delete m.l.ox; delete m.l.oy; return redraw(true); }   // double-click a measurement's label: back to its own spot
   const b = noteHit(e); if (b && b.part === "grip") { delete b.nt.bw; return redraw(true); } b ? openNotePop(e, { note: b.nt }) : resetView(); });   // double-click the corner: automatic width again
 for (const id of ["xmin", "xmax"]) $(id).addEventListener("input", () => { if (view) { view = baseView(); zoomed = false; draw(); } });   // typed X limits apply right away
 for (const id of ["fNone", "fBand", "fLwp", "fSwp", "fAr", "fNotch", "fShow", "kT", "kR", "style", "pts", "title", "spec", "ymin", "ymax", "m1", "m2", "lv1", "lv2", "dec", "anShow", "anReport"]) for (const ev of ["input", "change"]) $(id).addEventListener(ev, draw);
@@ -2558,6 +2636,7 @@ $("fAr").addEventListener("change", () => { if ($("fAr").checked) { $("kR").chec
 const TABS = [...document.querySelectorAll(".tab")];
 function showTab(id, remember = true) {
   if (id !== "play") fxLeave();                  // the Play tab's effects stop, and the real numbers come back, when you leave it
+  dTab = id; if (id !== "draw") { closeText(true); dsel = dHov = null; }   // leaving Draw: finish any text being typed
   TABS.forEach(b => { const on = b.dataset.tab === id; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.dataset.tab !== id);
   $("modside").hidden = id !== "modify"; document.querySelector(".plotrow").classList.toggle("modon", id === "modify");   // Shift, Smooth and Temperature live beside the graph
@@ -2624,6 +2703,276 @@ const ICONS_FW = {   // the Film Wizard theme's pictures: our own 16x16 pixel dr
   zoomin: '<path fill="#000" d="M3 0h4v1h-4zM1 1h2v1h-2zM7 1h2v1h-2zM1 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM10 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1zM1 8h2v1h-2zM7 8h3v1h-3zM3 9h6v1h-6zM10 9h1v1h-1zM9 10h1v1h-1zM12 10h1v1h-1zM10 11h1v1h-1zM13 11h1v1h-1zM11 12h1v1h-1zM14 12h1v1h-1zM12 13h1v1h-1zM15 13h1v1h-1zM13 14h2v1h-2z"/><path fill="#fff" d="M3 1h4v1h-4zM2 2h3v1h-3zM6 2h3v1h-3zM1 3h4v1h-4zM6 3h4v1h-4zM1 4h2v1h-2zM8 4h2v1h-2zM1 5h4v1h-4zM6 5h4v1h-4zM1 6h4v1h-4zM6 6h4v1h-4zM2 7h7v1h-7zM3 8h4v1h-4z"/><path fill="#f00" d="M5 2h1v1h-1zM5 3h1v1h-1zM3 4h5v1h-5zM5 5h1v1h-1zM5 6h1v1h-1z"/><path fill="#808080" d="M9 9h1v1h-1zM10 10h2v1h-2zM11 11h2v1h-2zM12 12h2v1h-2zM13 13h2v1h-2z"/>',
   zoomout: '<path fill="#000" d="M3 0h4v1h-4zM1 1h2v1h-2zM7 1h2v1h-2zM1 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM10 6h1v1h-1zM1 7h1v1h-1zM9 7h1v1h-1zM1 8h2v1h-2zM7 8h3v1h-3zM3 9h6v1h-6zM10 9h1v1h-1zM9 10h1v1h-1zM12 10h1v1h-1zM10 11h1v1h-1zM13 11h1v1h-1zM11 12h1v1h-1zM14 12h1v1h-1zM12 13h1v1h-1zM15 13h1v1h-1zM13 14h2v1h-2z"/><path fill="#fff" d="M3 1h4v1h-4zM2 2h7v1h-7zM1 3h9v1h-9zM1 4h2v1h-2zM8 4h2v1h-2zM1 5h9v1h-9zM1 6h9v1h-9zM2 7h7v1h-7zM3 8h4v1h-4z"/><path fill="#f00" d="M3 4h5v1h-5z"/><path fill="#808080" d="M9 9h1v1h-1zM10 10h2v1h-2zM11 11h2v1h-2zM12 12h2v1h-2zM13 13h2v1h-2z"/>',
 };
+// ---------- 6b. DRAW TAB: Paint-style pen, highlighter, lines, arrows, boxes, circles, text and eraser ----------
+Object.assign(ICONS, {
+  brush: '<path d="M14.6 1.4L8 8.6l1.4 1.4 6.6-7.2z" fill="#c8954f" stroke="#6b4a1c" stroke-linejoin="round"/><path d="M7.6 9c-2.1-.2-3.3 1-3.4 2.8-.1 1.3-1 2-2.6 2.6 3.2.9 6.9.1 7.4-3.3z" fill="#e0457b" stroke="#7a2848" stroke-linejoin="round"/>',
+  undo: '<path d="M5.5 3.5L2 7l3.5 3.5" fill="none" stroke="#3d8bfd" stroke-width="1.8" stroke-linejoin="round"/><path d="M2.5 7h7a4 4 0 0 1 0 8H7" fill="none" stroke="#3d8bfd" stroke-width="1.8"/>',
+  redo: '<path d="M10.5 3.5L14 7l-3.5 3.5" fill="none" stroke="#3d8bfd" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 7h-7a4 4 0 0 0 0 8H9" fill="none" stroke="#3d8bfd" stroke-width="1.8"/>',
+});
+const DTOOLS = [   // [tool, name, shortcut key, how it works]
+  ["select", "Select", "V", "Click a drawing to pick it. Drag to move it (hold Shift to move only across or only up and down), change its look above, nudge it with the arrow keys, or press Delete. Double-click text to change the words."],
+  ["pen", "Pen", "P", "Draw freehand. Hold Shift for a straight line (snapped to the angle step you choose)."],
+  ["hl", "Highlighter", "H", "A wide see-through marker for pointing out part of the scan. Hold Shift for a straight stroke (snapped to the angle step you choose)."],
+  ["line", "Line", "L", "Press, drag and let go. Hold Shift to snap the angle to the step you choose (5°, 45° and so on). The angle shows beside the line as you drag."],
+  ["arrow", "Arrow", "A", "Press where the arrow starts and drag to what it points at. Hold Shift to snap the angle to the step you choose. The angle shows beside the arrow as you drag."],
+  ["rect", "Box", "B", "Drag from corner to corner. Hold Shift for a square, Ctrl to draw it out from the center."],
+  ["ellipse", "Circle", "O", "Drag out an oval. Hold Shift for a perfect circle, Ctrl to draw it out from the center."],
+  ["text", "Text", "T", "Click where the words go and type. Enter finishes, Shift+Enter starts a new line, Esc cancels. Click text again to change it."],
+  ["eraser", "Eraser", "E", "Click or drag over a drawing to remove it (Undo brings it back)."],
+];
+const DTICON = {
+  select: '<path d="M3.5 1.5v11.5l3-3 2.2 4.6 2-1-2.2-4.6h4.3z" fill="#fff" stroke="#333" stroke-linejoin="round"/>',
+  pen: ICONS.pencil,
+  hl: '<path d="M4 12l1.2-3.6 6-6 2.4 2.4-6 6z" fill="#ffe14d" stroke="#8a7000" stroke-linejoin="round"/><path d="M1.5 14.5h9" stroke="#ffd400" stroke-width="2.6" opacity=".75"/>',
+  line: '<path d="M2.5 13.5l11-11" stroke="#3d8bfd" stroke-width="2.2" stroke-linecap="round"/>',
+  arrow: '<path d="M2.5 13.5l8.3-8.3" stroke="#3d8bfd" stroke-width="2.2" stroke-linecap="round"/><path d="M14 2l-1.8 6.3-4.5-4.5z" fill="#3d8bfd"/>',
+  rect: '<rect x="2" y="3.5" width="12" height="9" fill="#cfe4ff" stroke="#1d5bb8" stroke-width="1.5"/>',
+  ellipse: '<ellipse cx="8" cy="8" rx="6.2" ry="5" fill="#ffd9d6" stroke="#c0302a" stroke-width="1.5"/>',
+  text: '<path d="M3 3.5h10M8 3.5v10M6 13.5h4" stroke="#3d8bfd" stroke-width="2" fill="none"/>',
+  eraser: '<path d="M6 14l-4-4 7.5-7.5 5 5z" fill="#f48fb1" stroke="#7a2848" stroke-linejoin="round"/><path d="M5.5 6.2l4.8 4.8" stroke="#7a2848"/><path d="M6 14.5h8" stroke="#888"/>',
+};
+const saveDOpt = () => { try { localStorage.setItem("plotDrawOpt", JSON.stringify(DOPT)); } catch (e) {} };
+const STYLE_KEYS = ["c", "w", "a", "dash", "fill", "head", "fs", "b", "it", "bg"];
+const dStyle = () => Object.fromEntries(STYLE_KEYS.map(k => [k, DOPT[k]]));
+const cvXY = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function dS(s, p) {                              // a stored point to canvas pixels: data units, or fractions of the plot area for drawings pinned to the frame
+  return s.pin === "frame" ? [G.L + p[0] * G.pw, G.T + p[1] * G.ph]
+    : [G.L + (p[0] - view.a) / (view.b - view.a) * G.pw, G.T + G.ph - (p[1] - G.lo) / (G.hi - G.lo) * G.ph];
+}
+function dP(pin, x, y) {                         // canvas pixels back to a stored point
+  return pin === "frame" ? [(x - G.L) / G.pw, (y - G.T) / G.ph]
+    : [view.a + (x - G.L) / G.pw * (view.b - view.a), G.lo + (G.T + G.ph - y) / G.ph * (G.hi - G.lo)];
+}
+function lineW(s) { return s.t === "hl" ? Math.max(s.w * 3, 10) : s.w; }   // the highlighter is a wide marker
+function DASH(d, w) { return d === "dash" ? [w * 3, w * 2] : d === "dot" ? [0.1, w * 2.2] : d === "dashdot" ? [w * 4, w * 2, 0.1, w * 2] : []; }
+function textFont(s) { return (s.it ? "italic " : "") + (s.b ? "700 " : "") + s.fs + "px system-ui"; }
+const segDist = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy; let t = l2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+const snap45 = (a, b) => { const st = +DOPT.snap; if (!st) return b;    // Shift: locks the angle to the chosen step (any angle: just a straight line), following the mouse
+  const dx = b[0] - a[0], dy = b[1] - a[1], k = st * Math.PI / 180, an = Math.round(Math.atan2(dy, dx) / k) * k, l = dx * Math.cos(an) + dy * Math.sin(an); return [a[0] + Math.cos(an) * l, a[1] + Math.sin(an) * l]; };
+function paintShape(s, P) {
+  if (s.t !== "pen" && s.t !== "hl" && s.t !== "text" && s.pts.length < 2) return;   // a line or box that has only been pressed, not dragged yet
+  const pts = s.pts.map(p => dS(s, p)), hl = s.t === "hl", w = lineW(s);
+  ctx.save(); ctx.globalAlpha = (s.a / 100) * (hl ? 0.4 : 1);
+  ctx.strokeStyle = ctx.fillStyle = s.c; ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = "round";
+  ctx.setLineDash(hl || s.t === "text" ? [] : DASH(s.dash, w));
+  if (s.t === "pen" || hl) {                   // one smooth path, so overlapping highlighter doesn't get darker
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    if (pts.length === 1) ctx.lineTo(pts[0][0] + .01, pts[0][1]);      // a click leaves a dot
+    else { for (let i = 1; i < pts.length - 1; i++) ctx.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]); }
+    ctx.stroke();
+  } else if (s.t === "line" || s.t === "arrow") {
+    const [a, b] = pts, an = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]), hs = Math.max(10, w * 3.2);
+    const hE = s.t === "arrow" && s.head !== "start", hS = s.t === "arrow" && s.head !== "end", cut = Math.min(hs * .7, len / 2.2), c = Math.cos(an), sn = Math.sin(an);
+    ctx.beginPath(); ctx.moveTo(a[0] + (hS ? c * cut : 0), a[1] + (hS ? sn * cut : 0)); ctx.lineTo(b[0] - (hE ? c * cut : 0), b[1] - (hE ? sn * cut : 0)); ctx.stroke(); ctx.setLineDash([]);
+    const head = (p, g) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] - hs * Math.cos(g - .42), p[1] - hs * Math.sin(g - .42)); ctx.lineTo(p[0] - hs * Math.cos(g + .42), p[1] - hs * Math.sin(g + .42)); ctx.closePath(); ctx.fill(); };
+    if (len > 1) { if (hE) head(b, an); if (hS) head(a, an + Math.PI); }
+  } else if (s.t === "rect" || s.t === "ellipse") {
+    const [a, b] = pts, x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), W = Math.abs(b[0] - a[0]), H = Math.abs(b[1] - a[1]);
+    ctx.beginPath(); if (s.t === "rect") ctx.rect(x, y, W, H); else ctx.ellipse(x + W / 2, y + H / 2, W / 2, H / 2, 0, 0, Math.PI * 2);
+    if (s.fill !== "none") { const ga = ctx.globalAlpha; if (s.fill === "light") ctx.globalAlpha = ga * .22; ctx.fill(); ctx.globalAlpha = ga; }
+    ctx.stroke();
+  } else if (s.t === "text") {
+    const [x, y] = pts[0], lh = s.fs * 1.25, ls = s.text.split("\n");
+    ctx.font = textFont(s); ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    const tw = Math.max(...ls.map(l => ctx.measureText(l).width)), th = ls.length * lh;
+    s._bb = [x - 4, y - 3, x + tw + 4, y + th + 1];                     // where it landed, for clicking on it
+    if (s.bg) { ctx.save(); ctx.fillStyle = P.bg; ctx.fillRect(x - 4, y - 3, tw + 8, th + 4); ctx.restore(); ctx.lineWidth = 1; ctx.strokeRect(x - 4.5, y - 3.5, tw + 9, th + 5); }
+    ls.forEach((l, i) => ctx.fillText(l, x, y + i * lh + lh / 2));
+  }
+  ctx.restore();
+}
+function shapeBox(s) {                           // a drawing's outline box on the canvas, for the pick and hover frames
+  if (s.t === "text") return s._bb || null;
+  const q = s.pts.map(p => dS(s, p)), pad = lineW(s) / 2 + (s.t === "arrow" ? Math.max(10, s.w * 3.2) / 2 : 0) + 3, xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+  return [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+}
+function drawShapes(P) {                         // called from render(): every drawing, inside the plot area
+  const on = light ? DOPT.print : DOPT.show; if (!on && !dcur) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(G.L, G.T, G.pw, G.ph); ctx.clip();
+  if (on) for (const s of shapes) if (!s._hide) paintShape(s, P);
+  if (dcur && !light) { paintShape(dcur, P);
+    if (dcur.pts.length === 2 && dcur.t !== "rect" && dcur.t !== "ellipse") {   // a straight line being drawn: its angle beside the end (0° flat, 90° straight up)
+      const [a, b] = dcur.pts.map(p => dS(dcur, p)); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 12) {
+        let g = Math.atan2(a[1] - b[1], b[0] - a[0]) * 180 / Math.PI; g = Math.round(g * 10) / 10; if (g <= -180) g += 360;
+        const t = (Math.abs(g) % 1 ? g.toFixed(1) : String(g)) + "°"; ctx.font = "600 13px system-ui"; const w = ctx.measureText(t).width + 10;
+        const x = Math.min(Math.max(b[0] + 10, G.L + 2), G.L + G.pw - w - 2), y = Math.min(Math.max(b[1] - 26, G.T + 2), G.T + G.ph - 22);
+        ctx.fillStyle = "#000c"; ctx.fillRect(x, y, w, 20); ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(t, x + 5, y + 10); } } }
+  if (!light && dTab === "draw") {
+    const box = (s, col, dash) => { const b = shapeBox(s); if (!b) return; ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash(dash); ctx.strokeRect(b[0] + .5, b[1] + .5, b[2] - b[0], b[3] - b[1]); ctx.setLineDash([]); };
+    if (dHov && dHov !== dsel && shapes.includes(dHov)) box(dHov, DOPT.tool === "eraser" ? "#ff5a5a" : "#1a9fffaa", [4, 3]);
+    if (dsel && shapes.includes(dsel)) box(dsel, "#1a9fff", [6, 4]);
+  }
+  ctx.restore();
+}
+function hitShape(s, p) {
+  if (s.t === "text") { const b = s._bb; return !!b && p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]; }
+  const pts = s.pts.map(q => dS(s, q)), tol = Math.max(6, lineW(s) / 2 + 4);
+  if (s.t === "rect" || s.t === "ellipse") {
+    const [a, b] = pts, x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    if (s.t === "rect") { if (s.fill !== "none" && p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1) return true;
+      const c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; return c.some((q, i) => segDist(p, q, c[(i + 1) % 4]) <= tol); }
+    const rx = Math.max((x1 - x0) / 2, .5), ry = Math.max((y1 - y0) / 2, .5), r = Math.hypot((p[0] - x0 - rx) / rx, (p[1] - y0 - ry) / ry);
+    return (r <= 1 && s.fill !== "none") || Math.abs(r - 1) * Math.min(rx, ry) <= tol;
+  }
+  if (pts.length === 1) return Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) <= tol;
+  for (let i = 1; i < pts.length; i++) if (segDist(p, pts[i - 1], pts[i]) <= tol) return true;
+  return false;
+}
+function shapeAt(p) { if (!DOPT.show) return null; for (let i = shapes.length - 1; i >= 0; i--) if (hitShape(shapes[i], p)) return shapes[i]; return null; }   // the top one wins
+const dSnap = () => JSON.stringify(shapes, (k, v) => k[0] === "_" ? undefined : v);
+function dPush() { dUndo.push(dSnap()); if (dUndo.length > 200) dUndo.shift(); dRedo = []; dButtons(); }   // remember how things were, for Undo
+let dLastPush = 0, dLastSel = null;
+function dPushSel() { if (dLastSel !== dsel || Date.now() - dLastPush > 1000) dPush(); dLastSel = dsel; dLastPush = Date.now(); }   // dragging a slider is one Undo step, not fifty
+function dRestore(from, to) { if (!from.length) return; to.push(dSnap()); shapes = JSON.parse(from.pop()); dsel = dHov = null; syncControls(); redraw(); }
+function dButtons() { if (!$("dUndo")) return; $("dUndo").disabled = !dUndo.length; $("dRedo").disabled = !dRedo.length; $("dDelSel").disabled = !dsel; $("dClear").disabled = !shapes.length; }
+function moveBy(s, orig, dx, dy) {               // dx, dy in screen pixels
+  const kx = s.pin === "frame" ? 1 / G.pw : (view.b - view.a) / G.pw, ky = s.pin === "frame" ? 1 / G.ph : -(G.hi - G.lo) / G.ph;
+  s.pts = orig.map(q => [q[0] + dx * kx, q[1] + dy * ky]);
+}
+function drawDown(e) {
+  if (dEdit) { closeText(true); return; }        // a click away from the text box just finishes the typing
+  const t = DOPT.tool, p0 = cvXY(e);
+  const track = (move, end) => { cv.setPointerCapture(e.pointerId); drag = true; hov = null;
+    const up = ev => { cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up); cv.removeEventListener("pointercancel", up); drag = false; end(ev); };
+    cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); };
+  if (t === "text") { e.preventDefault(); const h = shapeAt(p0); return h && h.t === "text" ? editText(h) : editText(null, p0); }
+  if (t === "select") {
+    const s = shapeAt(p0); dsel = s; if (s) loadStyle(s); syncControls(); redraw(); if (!s) return;
+    const orig = s.pts.map(q => q.slice()); let moved = false;
+    return track(ev => { const p = cvXY(ev); let dx = p[0] - p0[0], dy = p[1] - p0[1];
+      if (!moved && Math.hypot(dx, dy) < 3) return; if (!moved) { dPush(); moved = true; }
+      if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+      moveBy(s, orig, dx, dy); redraw(); }, () => redraw());
+  }
+  if (t === "eraser") { let pushed = false;
+    const rub = p => { const s = shapeAt(p); if (!s) return; if (!pushed) { dPush(); pushed = true; } shapes = shapes.filter(x => x !== s); if (dsel === s) dsel = null; dHov = null; dButtons(); redraw(); };
+    rub(p0); return track(ev => rub(cvXY(ev)), () => {});
+  }
+  const pin = DOPT.pin, free = t === "pen" || t === "hl", scr = [p0]; let moved = false;
+  dcur = { t, pin, ...dStyle(), pts: [dP(pin, ...p0)] };
+  const ends = (p, ev) => { const [x0, y0] = p0;
+    if (free || t === "line" || t === "arrow") return [p0, ev.shiftKey ? snap45(p0, p) : p];
+    let dx = p[0] - x0, dy = p[1] - y0;
+    if (ev.shiftKey) { const m = Math.max(Math.abs(dx), Math.abs(dy)); dx = (dx < 0 ? -1 : 1) * m; dy = (dy < 0 ? -1 : 1) * m; }   // Shift: square or circle
+    return ev.ctrlKey ? [[x0 - dx, y0 - dy], [x0 + dx, y0 + dy]] : [p0, [x0 + dx, y0 + dy]]; };                                   // Ctrl: out from the center
+  redraw();
+  track(ev => {
+    const p = cvXY(ev); if (!moved && Math.hypot(p[0] - p0[0], p[1] - p0[1]) < 2) return; moved = true;
+    if (free && !ev.shiftKey) { for (const c of (ev.getCoalescedEvents ? ev.getCoalescedEvents() : []).concat([ev])) { const q = cvXY(c), l = scr[scr.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) >= 1.5) scr.push(q); } dcur.pts = scr.map(q => dP(pin, ...q)); }
+    else dcur.pts = ends(p, ev).map(q => dP(pin, ...q));
+    redraw();
+  }, ev => {
+    const s = dcur; dcur = null;
+    if (ev.type === "pointerup" && (moved || free)) { dPush(); shapes.push(s); if (!DOPT.show) { DOPT.show = true; saveDOpt(); syncControls(); } dButtons(); }
+    redraw();
+  });
+}
+function drawHover(e) {                          // the pointer shows what a click would do
+  const t = DOPT.tool, h = t === "select" || t === "eraser" || t === "text" ? shapeAt(cvXY(e)) : null;
+  cv.style.cursor = t === "select" ? (h ? "move" : "default") : t === "eraser" ? (h ? "pointer" : "cell") : t === "text" ? "text" : "crosshair";
+  const hv = t === "select" || t === "eraser" ? h : null; if (hv !== dHov) { dHov = hv; redraw(); }
+}
+function editText(s, at) {                       // a typing box right on the graph: a new text (at) or one already there (s)
+  closeText(true);
+  const st = s || DOPT, r = cv.getBoundingClientRect(), [x, y] = s ? dS(s, s.pts[0]) : at, ta = document.createElement("textarea");
+  ta.className = "dtext"; ta.rows = 1; ta.spellcheck = false; ta.value = s ? s.text : "";
+  ta.style.left = r.left + x - 4 + "px"; ta.style.top = r.top + y - 3 + "px"; ta.style.font = textFont(st); ta.style.lineHeight = "1.25"; ta.style.color = st.c;
+  const fit = () => { ctx.font = textFont(st); const ls = ta.value.split("\n"); ta.style.width = Math.max(60, ...ls.map(l => ctx.measureText(l).width)) + 14 + "px"; ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+  ta.addEventListener("input", fit);
+  ta.addEventListener("keydown", ev => { ev.stopPropagation(); if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); closeText(true); } else if (ev.key === "Escape") { ev.preventDefault(); closeText(false); } });
+  ta.addEventListener("blur", () => closeText(true));
+  document.body.append(ta); fit();
+  dEdit = { ta, s, pin: DOPT.pin, at: s ? null : dP(DOPT.pin, ...at) };
+  if (s) { s._hide = true; dsel = s; redraw(); }
+  setTimeout(() => ta.focus(), 0);
+}
+function closeText(keep) {
+  if (!dEdit) return; const { ta, s, pin, at } = dEdit; dEdit = null; ta.remove();
+  const txt = ta.value.replace(/\s+$/, "");
+  if (s) { delete s._hide; if (keep && txt !== s.text) { dPush(); if (txt) s.text = txt; else { shapes = shapes.filter(x => x !== s); dsel = null; } } }
+  else if (keep && txt) { dPush(); shapes.push({ t: "text", pin, ...dStyle(), pts: [at], text: txt }); if (!DOPT.show) { DOPT.show = true; saveDOpt(); } }
+  syncControls(); redraw();
+}
+function loadStyle(s) { for (const k of STYLE_KEYS) if (s[k] !== undefined) DOPT[k] = s[k]; saveDOpt(); }   // picking a drawing shows its look in the controls
+function setStyle(k, v) {                        // a control changed: it sets the look of new drawings, and of the picked one
+  DOPT[k] = v; saveDOpt();
+  if (dsel && shapes.includes(dsel)) { dPushSel();
+    if (k === "pin") { if (dsel.pin !== v) { dsel.pts = dsel.pts.map(q => dP(v, ...dS(dsel, q))); dsel.pin = v; } }   // stays where it is on screen
+    else dsel[k] = v; }
+  syncControls(); redraw();
+}
+function setTool(t) { closeText(true); DOPT.tool = t; if (t !== "select") dsel = null; dHov = null; saveDOpt(); syncControls(); redraw(); }
+function delSel() { if (!dsel) return; dPush(); shapes = shapes.filter(x => x !== dsel); dsel = null; syncControls(); redraw(); }
+function syncControls() {
+  if (!$("dTools")) return;
+  const kind = DOPT.tool === "select" ? (dsel ? dsel.t : "") : DOPT.tool;   // only the settings that matter for this tool (or the picked drawing) show
+  $("dTools").querySelectorAll("button").forEach(b => { const on = b.dataset.tool === DOPT.tool; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  document.querySelectorAll("#dOpts [data-for]").forEach(el => el.hidden = !el.dataset.for.split(" ").includes(kind));
+  $("dSw").querySelectorAll(".sw2").forEach(b => b.classList.toggle("on", b.dataset.c.toLowerCase() === DOPT.c.toLowerCase()));
+  $("dColor").value = DOPT.c; $("dWidth").value = DOPT.w; $("dWidthV").textContent = DOPT.w + " px"; $("dAlpha").value = DOPT.a; $("dAlphaV").textContent = DOPT.a + " %";
+  $("dDash").value = DOPT.dash; $("dFill").value = DOPT.fill; $("dHead").value = DOPT.head; $("dSize").value = DOPT.fs; $("dSizeV").textContent = DOPT.fs + " px";
+  $("dBold").checked = DOPT.b; $("dItal").checked = DOPT.it; $("dBg").checked = DOPT.bg; $("dPin").value = dsel ? dsel.pin : DOPT.pin;
+  $("dShow").checked = DOPT.show; $("dPrint").checked = DOPT.print; $("dSnap").value = String(DOPT.snap);
+  const tip = (DTOOLS.find(d => d[0] === DOPT.tool) || [])[3] || "";
+  $("dTip").textContent = DOPT.tool === "select" && !dsel ? tip : DOPT.tool === "select" ? "Picked. Change its look above, drag it, nudge it with the arrow keys, or press Delete." : tip;
+  dButtons();
+}
+for (const [t, name, key, how] of DTOOLS) {      // the tool buttons
+  const b = document.createElement("button"); b.type = "button"; b.className = "slot dtool"; b.dataset.tool = t; b.title = name + " (" + key + "): " + how;
+  b.innerHTML = '<span class="ic" aria-hidden="true"><svg class="std" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">' + DTICON[t] + "</svg>" + (t === "pen" ? '<svg class="fw" viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">' + ICONS_FW.pencil + "</svg>" : "") + "</span>" + name;
+  b.onclick = () => setTool(t); $("dTools").append(b);
+}
+for (const [c, n] of [["#ff3b30", "Red"], ["#ff9500", "Orange"], ["#ffcc00", "Yellow"], ["#34c759", "Green"], ["#00c7be", "Teal"], ["#1a9fff", "Blue"], ["#5856d6", "Indigo"], ["#af52de", "Purple"], ["#ff2d92", "Pink"], ["#a2845e", "Brown"], ["#8e8e93", "Gray"], ["#ffffff", "White"], ["#000000", "Black"]]) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "sw2"; b.style.background = c; b.dataset.c = c; b.title = n; b.setAttribute("aria-label", n);
+  b.onclick = () => setStyle("c", c); $("dSw").append(b);
+}
+$("dColor").addEventListener("input", () => setStyle("c", $("dColor").value));
+for (const [id, k] of [["dWidth", "w"], ["dAlpha", "a"], ["dSize", "fs"]]) $(id).addEventListener("input", () => setStyle(k, +$(id).value));
+for (const [id, k] of [["dDash", "dash"], ["dFill", "fill"], ["dHead", "head"], ["dPin", "pin"]]) $(id).addEventListener("change", () => setStyle(k, $(id).value));
+for (const [id, k] of [["dBold", "b"], ["dItal", "it"], ["dBg", "bg"]]) $(id).addEventListener("change", () => setStyle(k, $(id).checked));
+$("dShow").onchange = () => { DOPT.show = $("dShow").checked; if (!DOPT.show) dsel = dHov = null; saveDOpt(); syncControls(); redraw(); };
+$("dPrint").onchange = () => { DOPT.print = $("dPrint").checked; saveDOpt(); };
+$("dSnap").onchange = () => { DOPT.snap = +$("dSnap").value; saveDOpt(); };   // a drawing setting, not part of a drawing's look
+$("dUndo").onclick = () => dRestore(dUndo, dRedo); $("dRedo").onclick = () => dRestore(dRedo, dUndo);
+$("dDelSel").onclick = delSel;
+$("dClear").onclick = () => { if (!shapes.length) return; dPush(); shapes = []; dsel = dHov = null; syncControls(); redraw(); };
+document.addEventListener("keydown", e => {      // shortcuts, only on the Draw tab and never while typing in a box
+  if (dTab !== "draw" || !view || e.target.closest("input, textarea, select, [contenteditable]")) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) { if (k === "z" && !e.shiftKey) { e.preventDefault(); dRestore(dUndo, dRedo); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); dRestore(dRedo, dUndo); } return; }
+  if (e.altKey) return;
+  if (dsel && e.key.startsWith("Arrow")) { e.preventDefault(); const n = e.shiftKey ? 10 : 1, d = { ArrowLeft: [-n, 0], ArrowRight: [n, 0], ArrowUp: [0, -n], ArrowDown: [0, n] }[e.key]; dPushSel(); moveBy(dsel, dsel.pts, d[0], d[1]); redraw(); return; }
+  if ((e.key === "Delete" || e.key === "Backspace") && dsel) { e.preventDefault(); delSel(); return; }
+  if (e.key === "Escape" && dsel) { dsel = null; syncControls(); redraw(); return; }
+  if (e.repeat || e.shiftKey) return;
+  const tl = DTOOLS.find(d => d[2].toLowerCase() === k); if (tl) { e.preventDefault(); setTool(tl[0]); }
+});
+syncControls();
+
+// ---------- 6c. SPECS ON THE GRAPH: PASS / FAIL and the look of the lines and labels ----------
+function specRes(sp, S) {                        // one spec against every scan shown: did they all pass, and how many
+  const rs = S.map(s => checkSpec(sp, s)).filter(Boolean); if (!rs.length) return null;
+  const np = rs.filter(r => r.pass).length, pass = np === rs.length;
+  return { pass, n: rs.length, np, word: sp.kind === "best" ? "BEST EFFORT" : pass ? "PASS" : "FAIL" };
+}
+function isLightBg(c) {                          // is this graph background light (so green and red need to be darker)?
+  const m = /^#([0-9a-f]{3,8})$/i.exec(String(c || "").trim()); if (!m) return false;
+  let h = m[1]; if (h.length < 6) h = h.slice(0, 3).split("").map(x => x + x).join("");
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); return (r * 299 + g * 587 + b * 114) / 1000 > 140;
+}
+function spLookSync() {
+  $("spPF").checked = SPOPT.pf; $("spCol").checked = SPOPT.col; $("spLbl").value = SPOPT.lbl; $("spSize").value = SPOPT.fs; $("spSizeV").textContent = SPOPT.fs + " px";
+  $("spWt").value = SPOPT.wt; $("spIt").checked = SPOPT.it; $("spTc").value = SPOPT.tc; $("spTcC").value = SPOPT.tcc; $("spTcC").hidden = SPOPT.tc !== "custom";
+  $("spLw").value = SPOPT.lw; $("spLwV").textContent = SPOPT.lw + " px"; $("spBox").checked = SPOPT.box;
+}
+const spSet = (k, v) => { SPOPT[k] = v; try { localStorage.setItem("plotSpecLook", JSON.stringify(SPOPT)); } catch (e) {} spLookSync(); draw(); };
+for (const [id, k] of [["spPF", "pf"], ["spCol", "col"], ["spIt", "it"], ["spBox", "box"]]) $(id).addEventListener("change", () => spSet(k, $(id).checked));
+for (const [id, k] of [["spLbl", "lbl"], ["spWt", "wt"], ["spTc", "tc"]]) $(id).addEventListener("change", () => spSet(k, $(id).value));
+for (const [id, k] of [["spSize", "fs"], ["spLw", "lw"]]) $(id).addEventListener("input", () => spSet(k, +$(id).value));
+$("spTcC").addEventListener("input", () => spSet("tcc", $("spTcC").value));
+$("spReset").onclick = () => { Object.assign(SPOPT, { pf: true, col: true, lbl: "full", fs: 14, wt: "600", it: false, tc: "line", tcc: "#ffffff", lw: 2.5, box: false }); spSet("pf", true); };
+spLookSync();
+
 const ICON_FOR = {                               // which picture goes on which button or tab
   setBtn: "gear", openbtn: "open", pastebtn: "paste", demo: "chart", clearbtn: "del", addcsv: "addfile", serAll: "check", serNone: "uncheck",
   fdOpen: "open", fdShow: "chart", fdAll: "check", fdNone: "uncheck", libAdd: "plus", libClear: "del", libDel: "del", libSave: "save",
@@ -2631,6 +2980,7 @@ const ICON_FOR = {                               // which picture goes on which 
   specSetSave: "save", specCsvOut: "save", specCsvAll: "save", specCsvIn: "open", csv: "save", printbtn: "print", rptGo: "print",
   "tab:data": "doc", "tab:library": "books", "tab:modify": "pencil", "tab:display": "monitor", "tab:ranges": "ruler", "tab:annotate": "note",
   "tab:specs": "specs", "tab:filter": "chart", "tab:export": "save", "tab:ocr": "ocr", "tab:tips": "bulb",
+  "tab:draw": "brush", dDelSel: "del", dClear: "del", dUndo: "undo", dRedo: "redo",
 };
 for (const [k, name] of Object.entries(ICON_FOR)) {
   const el = k.startsWith("tab:") ? document.querySelector('.tab[data-tab="' + k.slice(4) + '"]') : $(k); if (!el) continue;
@@ -3374,6 +3724,7 @@ function dropFile(ds) {                          // take one scan off the graph;
 function clearGraph() {                           // back to the empty starting screen
   files = []; scanNo = 0; cols = []; n = 0; X = []; xkind = "num"; view = null; zoomed = false; hov = null; ySaved = null; drag = false;
   ranges = Array(6).fill(null); shown = Array(6).fill(true); cur = 0; notes = []; noteBoxes = []; pics = []; picHov = -1; shiftStamp++;
+  closeText(false); shapes = []; dsel = dHov = dcur = null; dUndo = []; dRedo = []; dButtons();   // drawings go with the graph
   for (const id of ["title", "spec", "shfrom", "shto", "shx", "shy", "smfrom", "smto", "xmin", "xmax", "ymin", "ymax"]) $(id).value = "";
   TI.forEach(([a, b]) => { a.value = b.value = ""; });
   $("series").innerHTML = ""; for (const id of ["stats", "specTbl", "edges", "bandTbl"]) $(id).innerHTML = "";
