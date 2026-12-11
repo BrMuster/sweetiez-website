@@ -575,9 +575,9 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
         </label>
       </div>
       <div class="controls">
-        <label class="txt" title="How far apart the numbers along the bottom are, in X units, e.g. 100. Blank: picked for you">Number the X axis every <input type="text" id="xstep" class="unit" placeholder="auto" style="width:5rem"></label>
-        <label class="txt" title="How far apart the numbers up the side are, e.g. 0.5. Blank: picked for you">Y axis every <input type="text" id="ystep" class="unit" placeholder="auto" style="width:5rem"></label>
-        <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="More numbers on an axis without zooming in. Every grid line gets a number when there is room; when they would crowd, every 2nd or 5th one is numbered.">?</span>
+        <label title="How many numbers along the bottom">Numbers along the bottom <select id="xdens"><option value="0">Normal</option><option value="1">More</option><option value="2">Many</option><option value="3">As many as fit</option></select></label>
+        <label title="How many numbers up the side">Up the side <select id="ydens"><option value="0">Normal</option><option value="1">More</option><option value="2">Many</option><option value="3">As many as fit</option></select></label>
+        <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="More numbers on the axes without zooming in. They stay at round steps (like 100, 200, 500). When they get tight along the bottom they tilt, so more of them fit.">?</span>
       </div>
       <div class="controls">
         <label class="txt">Specs note <input type="text" id="spec" placeholder="e.g. Pressure must stay below 5 mTorr" style="width:22rem;max-width:100%"></label>
@@ -1726,13 +1726,31 @@ $("specCsvFile").onchange = async () => {
 $("addspec").onclick = () => { specs.push({ a: "", b: "", meas: "T", op: "ge", v: "", kind: "abs" }); renderSpecs(); $("specRows").lastChild.firstChild.focus(); };
 
 // ---------- 4. DRAW THE GRAPH ----------
+const AX_DENS = [1, 2, 3.5, 1];                  // Axis numbers: Normal, More, Many (As many as fit works out its own count)
+for (const id of ["xdens", "ydens"]) {           // the choice is kept for next time (this browser only)
+  try { const v = localStorage.getItem("plot_" + id); if (v) $(id).value = v; } catch (e) {}
+  $(id).addEventListener("change", () => { try { localStorage.setItem("plot_" + id, $(id).value); } catch (e) {} draw(); });
+}
+function xAxisPlan(pw) {                         // the numbers along the bottom: where, how they are written, and whether they tilt to fit
+  const d = +$("xdens").value || 0, cnt = d === 3 ? pw / 22 : pw / (light ? 85 : 135) * AX_DENS[d];
+  let xt = ticks(view.a, view.b, Math.max(2, Math.floor(cnt)));
+  if (d === 3) { const s = niceUp(20 * (view.b - view.a) / pw); xt = []; for (let k = Math.ceil(view.a / s - 1e-9); k * s <= view.b + s * 1e-9; k++) xt.push(+(k * s).toPrecision(12)); }   // the smallest round step that still leaves room for every number standing up
+  const st = xt.length > 1 ? xt[1] - xt[0] : 1;
+  const dec = Math.max(0, -Math.floor(Math.log10(st) + 1e-9)), lab = d ? (t => signalMode ? String(Math.round(t)) : t.toFixed(dec)) : (t => fx(t, view.b - view.a));   // a round step: as many decimals as the step needs
+  ctx.font = `15px ${(GRAPH[theme()] || {}).font || "system-ui"}`;
+  const maxW = Math.max(0, ...xt.map(t => ctx.measureText(lab(t)).width)), gap = xt.length > 1 ? st / (view.b - view.a) * pw : 1e9;
+  let tilt = 0, ev = 1;
+  if (gap < maxW + 12) { if (gap >= 25) tilt = 45; else { tilt = 90; ev = [1, 2, 5, 10, 20, 50, 100].find(n => n * gap >= 19) || 100; } }   // side by side, then slanted, then standing up (every 2nd, 5th... if still too tight)
+  const extra = tilt === 45 ? Math.ceil((maxW + 15) * .71) - 15 : tilt === 90 ? Math.ceil(maxW) - 13 : 0;
+  return { xt, st, lab, tilt, ev, extra: Math.max(0, extra) };
+}
 function render() {
-  if (!view || !cv.clientWidth) return;                                 // nothing to draw while the canvas is hidden (e.g. mid-print)
+  if (!view || !cv.clientWidth) return;                                // nothing to draw while the canvas is hidden (e.g. mid-print)
   const W = cv.clientWidth, H = cv.clientHeight;
   const dpr = light ? Math.min(8, Math.max(devicePixelRatio || 1, 6, Math.ceil(4800 / W))) : devicePixelRatio || 1;   // the picture for paper is drawn extra sharp (about 700 dpi), not at screen size
   cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const title = light ? rpt.title || "" : $("title").value.trim(), xl = axisLabel("x"), yl = axisLabel("y");
-  const L = light ? (yl ? 78 : 52) : yl ? 104 : 80, R = light ? 30 : 20, T = (title ? 44 : 14) + ($("spec").value.trim() ? 22 : 0), B = xl ? 70 : 42, pw = W - L - R, ph = H - T - B;
+  const L = light ? (yl ? 78 : 52) : yl ? 104 : 80, R = light ? 30 : 20, T = (title ? 44 : 14) + ($("spec").value.trim() ? 22 : 0), pw = W - L - R, XP = xAxisPlan(pw), B = (xl ? 70 : 42) + XP.extra, ph = H - T - B;   // tilted numbers along the bottom need a little more room
   const ty = plotY, S = active();
   const style = $("style").value, dots = $("pts").checked || style === "dots";
   let lo = Infinity, hi = -Infinity, vis = 0;
@@ -1762,18 +1780,18 @@ function render() {
   ctx.font = `15px ${GF}`; ctx.lineWidth = 1;
   ctx.fillStyle = P.tick; ctx.strokeStyle = P.grid;
   ctx.textAlign = "right"; ctx.textBaseline = "middle";
-  const stepOf = id => { const s = $(id).value.trim(), v = Number(s); return s && v > 0 ? v : 0; };   // a typed spacing for an axis's numbers (0: automatic)
-  const stepTicks = (a, b, st) => { if (!st || (b - a) / st > 500) return null; const out = []; for (let k = Math.ceil(a / st - 1e-9); k * st <= b + st * 1e-9; k++) out.push(+(k * st).toPrecision(12)); return out; };
-  const every = (ts, room, size) => { if (ts.length < 2) return 1; const gapPx = Math.abs(room(ts[1]) - room(ts[0])); return [1, 2, 5, 10, 20, 50, 100].find(n => n * gapPx >= size) || 100; };   // number every grid line, or every 2nd, 5th... so the numbers never crowd
-  const ystp = stepOf("ystep"), yt = stepTicks(lo, hi, ystp) || ticks(lo, hi, light ? 12 : 6);   // the printed graph has a finer grid
+  const yd = +$("ydens").value || 0; let yt = ticks(lo, hi, Math.max(2, Math.floor((light ? 12 : 6) * AX_DENS[yd])));
+  if (yd === 3) { const s = niceUp(20 * (hi - lo) / ph); yt = []; for (let k = Math.ceil(lo / s - 1e-9); k * s <= hi + s * 1e-9; k++) yt.push(+(k * s).toPrecision(12)); }   // as many as fit: the smallest round step with room for each number   // how many numbers up the side: the printed graph has a finer grid
+  const ygap = yt.length > 1 ? Math.abs(py(yt[1]) - py(yt[0])) : 1e9, yEv = [1, 2, 5, 10, 20, 50, 100].find(n => n * ygap >= 19) || 100, yst = yt.length > 1 ? yt[1] - yt[0] : 1;   // too tight to number every line: every 2nd, 5th...
   const sci = yt.some(t => t !== 0 && (Math.abs(t) >= 1e5 || Math.abs(t) < 1e-3));   // any tiny/huge tick: all ticks in scientific
-  const yLab = t => sci ? t.toExponential(2) : String(+t.toPrecision(6)), yEv = ystp ? every(yt, py, 20) : 1;
+  const yLab = t => sci ? t.toExponential(2) : String(+t.toPrecision(6));
   for (const t of yt) { const y = py(t); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
-    if (Math.round(t / (ystp || 1)) % yEv === 0) ctx.fillText(yLab(t), L - 8, y); }
+    if (Math.round(t / yst) % yEv === 0) ctx.fillText(yLab(t), L - 8, y); }
   ctx.textAlign = "center"; ctx.textBaseline = "top";
-  const xstp = stepOf("xstep"), xt = stepTicks(view.a, view.b, xstp) || ticks(view.a, view.b, Math.max(2, Math.floor(pw / (light ? 85 : 135))));
-  const xLab = t => xstp ? String(+t.toPrecision(10)) : fx(t, view.b - view.a), xEv = xstp ? every(xt, px, Math.max(...xt.map(t => ctx.measureText(xLab(t)).width)) + 14) : 1;
-  for (const t of xt) { const x = px(t); ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); if (Math.round(t / (xstp || 1)) % xEv === 0) ctx.fillText(xLab(t), x, T + ph + 8); }
+  for (const t of XP.xt) { const x = px(t); ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+    if (Math.round(t / XP.st) % XP.ev) continue;
+    if (!XP.tilt) { ctx.fillText(XP.lab(t), x, T + ph + 8); continue; }
+    ctx.save(); ctx.translate(x + (XP.tilt === 45 ? 4 : 0), T + ph + 9); ctx.rotate(-XP.tilt * Math.PI / 180); ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(XP.lab(t), 0, 0); ctx.restore(); }   // tight numbers tilt (or stand up) so more of them fit
   ctx.strokeStyle = P.tick; ctx.lineWidth = 1; ctx.beginPath();           // ruler marks along the two axes: small ones every 1, longer every 5th
   ctx.moveTo(L, T); ctx.lineTo(L, T + ph); ctx.lineTo(L + pw, T + ph);
   for (const { t, big } of minorTicks(view.a, view.b, pw)) { const x = Math.round(px(t)) + .5; ctx.moveTo(x, T + ph); ctx.lineTo(x, T + ph + (big ? 7 : 4)); }
@@ -2677,7 +2695,7 @@ cv.addEventListener("dblclick", e => { if (dTab === "draw" && !signalMode) { con
   const m = measHit(e); if (m) { delete m.l.ox; delete m.l.oy; return redraw(true); }   // double-click a measurement's label: back to its own spot
   const b = noteHit(e); if (b && b.part === "grip") { delete b.nt.bw; return redraw(true); } b ? openNotePop(e, { note: b.nt }) : resetView(); });   // double-click the corner: automatic width again
 for (const id of ["xmin", "xmax"]) $(id).addEventListener("input", () => { if (view) { view = baseView(); zoomed = false; draw(); } });   // typed X limits apply right away
-for (const id of ["fNone", "fBand", "fLwp", "fSwp", "fAr", "fNotch", "fShow", "kT", "kR", "style", "pts", "title", "spec", "ymin", "ymax", "xstep", "ystep", "m1", "m2", "lv1", "lv2", "dec", "anShow", "anReport"]) for (const ev of ["input", "change"]) $(id).addEventListener(ev, draw);
+for (const id of ["fNone", "fBand", "fLwp", "fSwp", "fAr", "fNotch", "fShow", "kT", "kR", "style", "pts", "title", "spec", "ymin", "ymax", "m1", "m2", "lv1", "lv2", "dec", "anShow", "anReport"]) for (const ev of ["input", "change"]) $(id).addEventListener(ev, draw);
 // ---------- 5b. MODIFY TAB: shift and smooth, per scan ----------
 let modSel = "all";                              // which scan the Modify buttons change: a scan's id, or "all" (only offered when several are loaded)
 const targets = () => modSel === "all" || files.length < 2 ? files : files.filter(f => f.id === +modSel);
@@ -3916,7 +3934,7 @@ function clearGraph() {                           // back to the empty starting 
   files = []; scanNo = 0; cols = []; n = 0; X = []; xkind = "num"; view = null; zoomed = false; hov = null; ySaved = null; drag = false;
   ranges = Array(6).fill(null); shown = Array(6).fill(true); cur = 0; notes = []; noteBoxes = []; pics = []; picHov = -1; shiftStamp++;
   closeText(false); shapes = []; dsel = dHov = dcur = null; dUndo = []; dRedo = []; dButtons();   // drawings go with the graph
-  for (const id of ["title", "spec", "shfrom", "shto", "shx", "shy", "smfrom", "smto", "xmin", "xmax", "ymin", "ymax", "xstep", "ystep"]) $(id).value = "";
+  for (const id of ["title", "spec", "shfrom", "shto", "shx", "shy", "smfrom", "smto", "xmin", "xmax", "ymin", "ymax"]) $(id).value = "";
   TI.forEach(([a, b]) => { a.value = b.value = ""; });
   $("series").innerHTML = ""; for (const id of ["stats", "specTbl", "edges", "bandTbl"]) $(id).innerHTML = "";
   for (const id of ["specTblBox", "edgeBox", "bandBox"]) $(id).hidden = true;
