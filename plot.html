@@ -33,6 +33,8 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .prsel { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); }
   .series input[type=text] { width: 9rem; padding: .2rem .4rem; }
   .series select { padding: .15rem .3rem; font-size: .85rem; }
+  .series button.spt { padding: .1rem .45rem; font-size: .78rem; border-radius: 999px; cursor: pointer; border: 1px solid currentColor; background: none; color: inherit; opacity: .45; text-decoration: line-through; }
+  .series button.spt[aria-pressed=true] { opacity: 1; text-decoration: none; }
   .series input.swc { width: 20px; height: 20px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 3px; }
   .specbox { display: grid; gap: .2rem; }
   .specrow { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); }
@@ -142,6 +144,8 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .tab.on, .tab.on:hover:not(:disabled) { color: #fff; background: #ffffff0d; border-bottom-color: var(--accent); }
   .panel { display: grid; gap: .8rem; }
   .meas { display: inline-flex; gap: .4rem 1rem; align-items: center; flex-wrap: wrap; }
+  #calBox { position: absolute; z-index: 5; display: flex; align-items: center; gap: .4rem; padding: .45rem .55rem; background: var(--panel, #fff); color: var(--ink, #000); border: 2px solid #e08a00; border-radius: 8px; box-shadow: 0 4px 14px #0006; font-size: .85rem; }
+  #calBox[hidden] { display: none; } #calBox input { width: 6.5rem; } #calBox .calErr { color: #d0202a; }
   #plotwrap { position: relative; } #fxc { position: absolute; width: auto; height: auto; background: none; border: 0; border-radius: 0; pointer-events: none; }
   #doomBox { position: absolute; background: #000; display: grid; place-items: center; } #doomBox canvas { position: absolute; inset: 0; width: 100%; height: 100%; outline: none; cursor: crosshair; background: #000 !important; border: 0 !important; box-shadow: none !important; } #doomBox .doomMsg { position: relative; color: #e22; font: bold 20px Arial, sans-serif; text-align: center; padding: 1rem; }
   @media print { #fxc, #confetti, #doomBox { display: none !important; } }
@@ -571,6 +575,11 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
         </label>
       </div>
       <div class="controls">
+        <label class="txt" title="How far apart the numbers along the bottom are, in X units, e.g. 100. Blank: picked for you">Number the X axis every <input type="text" id="xstep" class="unit" placeholder="auto" style="width:5rem"></label>
+        <label class="txt" title="How far apart the numbers up the side are, e.g. 0.5. Blank: picked for you">Y axis every <input type="text" id="ystep" class="unit" placeholder="auto" style="width:5rem"></label>
+        <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="More numbers on an axis without zooming in. Every grid line gets a number when there is room; when they would crowd, every 2nd or 5th one is numbered.">?</span>
+      </div>
+      <div class="controls">
         <label class="txt">Specs note <input type="text" id="spec" placeholder="e.g. Pressure must stay below 5 mTorr" style="width:22rem;max-width:100%"></label>
         <span class="hint">Printed under the title.</span>
       </div>
@@ -658,6 +667,9 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
           <button id="clear" disabled>Clear range</button>
           <button id="clearall" disabled>Clear all ranges</button>
           <button id="reset">Reset view</button>
+          <label class="prsel">On the report, ranges are
+            <select id="prshade"><option value="outline">outlined only</option><option value="shade">shaded in color</option><option value="none">not drawn</option></select>
+          </label>
         </div>
       </div>
       <div class="rangeflex">
@@ -764,10 +776,8 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     <div class="panel" data-tab="export" hidden>
       <div class="bar">
         <button id="csv" title="Save as: choose a name and a place. Saves the main scan with any shifts and smoothing applied, only the active range if one is set">Save as CSV…</button>
-        <label class="prsel">On the report, ranges are
-          <select id="prshade"><option value="outline">outlined only</option><option value="shade">shaded in color</option><option value="none">not drawn</option></select>
-        </label>
-        <button id="printbtn" title="Clean black-on-white page with the graph, table, notes and a date/time stamp">Print Report</button>
+        <button id="pdfbtn" title="The same report as Print, saved as a PDF file. The print window opens with a file name ready: choose Save as PDF as the printer">Save as PDF…</button>
+        <button id="printbtn" title="Clean black-on-white page with the graph, table, notes and a date/time stamp">Print</button>
       </div>
     </div>
     <div class="panel" data-tab="ocr" hidden>
@@ -829,7 +839,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     </div>
     <div class="panel" data-tab="play" hidden>
       <div class="bar"><label class="txt">Animation speed <select id="plSpeed" aria-label="Animation speed"><option value="1">Slow</option><option value="2" selected>Medium</option><option value="4">Fast</option></select></label></div>
-      <div class="bar"><b>Just for fun</b> <span class="hint">These play with the scan on the graph. Nothing is saved: Restore, or leaving this tab, puts the real numbers back.</span></div>
+      <div class="bar"><b>Just for fun</b> <span class="hint">These play with the scan on the graph. Restore, or leaving this tab, puts the real numbers back. To keep what you made, use the Keep it buttons at the bottom.</span></div>
       <div class="bar"><b>Noise</b>
         <label class="txt">Amount <input type="range" id="fxAmt" min="1" max="30" value="4" aria-label="How noisy"> <span id="fxAmtV">4</span> %</label>
         <button type="button" id="fxNoise" title="Make the scan noisy">Make noise</button>
@@ -837,7 +847,8 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       <div class="bar"><b>Bend</b>
         <button type="button" id="fxBend" title="Turn on, then grab the scan and pull it">Bend the scan: off</button>
         <label class="txt">Width <select id="fxBW" aria-label="How much of the scan moves along with the spot you grab"><option value=".03">Narrow</option><option value=".08" selected>Medium</option><option value=".2">Wide</option></select></label>
-        <span class="hint">Turn it on, then drag the scan up or down.</span></div>
+        <label class="txt">Pull <select id="fxDir" aria-label="Which way the scan bends"><option value="xy" selected>Any way</option><option value="y">Up and down</option><option value="x">Sideways</option></select></label>
+        <span class="hint">Turn it on, then grab the scan and drag it.</span></div>
       <div class="bar"><b>Show</b>
         <button type="button" id="fxCards" title="The scan's points tumble off like the old Solitaire win screen">▶ Falling cards</button>
         <button type="button" id="fxEq" title="Turn the scan into bouncing equalizer bars">▶ Equalizer</button>
@@ -847,6 +858,11 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       <div class="bar"><b>Screensavers</b>
         <button type="button" id="fxMyst" title="Two bouncing outlines leave colour trails over your scan">▶ Mystify</button>
         <button type="button" id="fxStars" title="Fly through the stars, then they settle into your scan">▶ Starfield</button></div>
+      <div class="bar"><b>Keep it</b>
+        <button type="button" id="fxPng" title="Save the graph exactly as it looks right now, show and all, as a picture">Save picture…</button>
+        <button type="button" id="fxCsv" title="Save the main scan's numbers as they are now, bent or noisy, as a CSV file">Save as CSV…</button>
+        <button type="button" id="fxPdf" title="The report, with the scan bent as it is now, saved as a PDF file">Save as PDF…</button>
+        <button type="button" id="fxPrint" title="Print the report with the scan bent as it is now">Print</button></div>
       <p id="playMsg" class="hint" role="status"></p>
     </div>
     <div id="sideCol" class="keep">
@@ -1233,7 +1249,10 @@ function rebuild(first, newDs) {                // redo the series list for ever
       for (const [v, t] of [["solid", "Solid"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["dashdot", "Dash-dot"]]) ld.add(new Option(t, v));
       ld.value = c.ld || "solid"; ld.onchange = () => { c.ld = ld.value; draw(); };
       const tag = document.createElement("span"); tag.className = "scanno"; tag.textContent = c.nick;
-      l.append(tag, nm, lw, ld);
+      const spt = document.createElement("button"); spt.type = "button"; spt.className = "spt"; spt.textContent = "Specs";   // check this scan against the specs, or leave it out (a scan kept only for comparison)
+      const sptSet = () => { spt.setAttribute("aria-pressed", String(!c.noSpec)); spt.title = c.noSpec ? "Specs are not checked on this scan. Click to check them." : "Specs are checked on this scan. Click to leave it out of the spec check."; };
+      sptSet(); spt.onclick = e => { e.preventDefault(); c.noSpec = !c.noSpec; sptSet(); draw(); };
+      l.append(tag, nm, lw, ld, spt);
       l.firstChild.onchange = draw; $("series").append(l);
     });
   });
@@ -1373,8 +1392,9 @@ function hoverY(s, x) {                          // the height of the drawn line
   for (let i = 0; i < s.n; i++) { const x0 = s.X[i], x1 = s.X[i + 1]; if (x0 === x || (i < s.n - 1 && (x0 - x) * (x1 - x) < 0)) return s.c.v[i]; }
   return NaN;
 }
+const specOn = s => !s.c.noSpec;                 // a scan whose Specs button is off is only there for comparison
 function specConfetti(S) {
-  const hits = new Set(); let fresh = false;
+  S = S.filter(specOn); const hits = new Set(); let fresh = false;
   for (const sp of specs) { if (!specOK(sp) || !specShown(sp)) continue;
     for (const s of S) { const r = checkSpec(sp, s); if (!r || !(Math.abs(r.got - +sp.v) <= .001 + 1e-9 || fmt(r.got) === fmt(+sp.v))) continue;   // the page rounds what it shows, so typing the number you see counts too
       const key = [s.box.value, sp.meas, sp.a, sp.b, sp.v, sp.kind, sp.op].join("|"); hits.add(key); if (!specHits.has(key)) fresh = true; } }
@@ -1457,7 +1477,7 @@ function checkSpec(sp, s) {                      // measure one series against o
            pass: sp.kind === "best" || (sp.op === "ge" ? got >= v : got <= v), margin: got - v };   // best effort always passes
 }
 function specTable(S) {
-  const t = $("specTbl"); t.innerHTML = "";
+  S = S.filter(specOn); const t = $("specTbl"); t.innerHTML = "";
   const ok = specs.filter(sp => specOK(sp) && specShown(sp)); $("specTblBox").hidden = !ok.length || !S.length; if ($("specTblBox").hidden) return;
   t.createCaption().textContent = "Specifications";
   const addRow = (cells, tag) => { const tr = t.insertRow(); cells.forEach(v => { const c = document.createElement(tag); c.textContent = v; tr.append(c); }); return tr; };
@@ -1471,22 +1491,106 @@ function specTable(S) {
     if (r) { const res = tr.lastChild; res.className = r.pass ? "pass" : "fail"; }
   }));
 }
-let pics = [], picHov = -1;                      // pictures pasted onto the graph: { img, fx, fy, fw, fh, ar }, the box they sit in, as fractions of the plot area so they print in the same spot
-const picRect = p => { const bw = p.fw * G.pw, bh = (p.fh ?? p.fw * G.pw * p.ar / G.ph) * G.ph, w = Math.min(bw, bh / p.ar), h = w * p.ar;   // the printed graph is a different shape, so the picture fits inside its box (centred) and never covers anything it didn't cover on screen
+let pics = [], picHov = -1;                      // pictures pasted onto the graph: { img, fx, fy, fw, fh, ar, op }, the box they sit in, as fractions of the plot area so they print in the same spot
+const picRect = p => {                           // where the picture sits on the graph
+  if (p.cal && view) {                           // lined up with the axes: its corners are pinned to graph values, so it follows zoom and prints in the right place
+    const X = x => G.L + (x - view.a) / (view.b - view.a) * G.pw, Y = y => G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph;
+    return { x: X(p.cal.xl), y: Y(p.cal.yt), w: X(p.cal.xr) - X(p.cal.xl), h: Y(p.cal.yb) - Y(p.cal.yt) }; }
+  const bw = p.fw * G.pw, bh = (p.fh ?? p.fw * G.pw * p.ar / G.ph) * G.ph, w = Math.min(bw, bh / p.ar), h = w * p.ar;   // the printed graph is a different shape, so the picture fits inside its box (centred) and never covers anything it didn't cover on screen
   return { x: G.L + p.fx * G.pw + (bw - w) / 2, y: G.T + p.fy * G.ph + (bh - h) / 2, w, h }; };
+const picBox = p => {                            // the part of the picture inside the graph: its buttons sit on this, so they stay reachable when a lined-up picture hangs off the edge
+  const r = picRect(p), x0 = Math.max(r.x, G.L), y0 = Math.max(r.y, G.T), x1 = Math.min(r.x + r.w, G.L + G.pw), y1 = Math.min(r.y + r.h, G.T + G.ph);
+  return x1 - x0 > 40 && y1 - y0 > 30 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : r; };
+const PIC_CAL_W = 58;                            // width of the Line up button
+function picClear(p) {                           // the picture with its white background made see-through (worked out once, then kept)
+  if (p.clear) return p.clear;
+  const w = p.img.width, h = p.img.height, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(p.img, 0, 0);
+  const im = x.getImageData(0, 0, w, h), d = im.data;
+  for (let k = 0; k < d.length; k += 4) { const lt = Math.min(d[k], d[k + 1], d[k + 2]);   // how white: the darkest of its three colours
+    if (lt >= 245) d[k + 3] = 0; else if (lt > 200) d[k + 3] = Math.round(d[k + 3] * (245 - lt) / 45); }   // white goes, near-white fades, so edges stay smooth
+  x.putImageData(im, 0, 0); return p.clear = c;
+}
+
+// ----- line up a pasted graph with the axes: click two known X numbers and two known Y numbers on the picture -----
+let picCal = null;                               // { i, pts: [{ u, v, val }] } while lining up picture i
+const CAL_STEPS = ["x", "x", "y", "y"];
+const calAsk = () => { const k = picCal.pts.length, ax = CAL_STEPS[k].toUpperCase(), nth = k % 2 ? "another" : "a";
+  say(`Line up, step ${k + 1} of 4: on the picture's ${ax} axis, click right on ${nth} tick mark that has a number (${ax === "X" ? "along the bottom" : "up the side"}), then type that number in the box. Press Esc to stop.`); };
+const calBox = document.createElement("div"); calBox.id = "calBox"; calBox.hidden = true;   // the little box that asks for the value at the spot you clicked (a pop-up prompt doesn't work in every browser)
+calBox.innerHTML = '<span class="calQ"></span><input type="text" inputmode="decimal" aria-label="Value at this spot"><button type="button">OK</button><span class="calErr"></span>';
+$("plotwrap").append(calBox);
+const calIn = calBox.querySelector("input");
+function calStart(i) { picCal = { i, pts: [] }; picHov = i; calBox.hidden = true; calAsk(); redraw(); }
+function calStop(msg) { picCal = null; calBox.hidden = true; if (msg) say(msg); redraw(); }
+function calNote(msg) {                          // a problem worth seeing: stop, and say it in the box on the graph, not only in the line under it
+  calStop(msg); calIn.hidden = true; calBox.querySelector(".calErr").textContent = ""; calBox.querySelector(".calQ").textContent = msg;
+  Object.assign(calBox.style, { left: cv.offsetLeft + G.L + 10 + "px", top: cv.offsetTop + G.T + 10 + "px", maxWidth: Math.max(220, G.pw - 20) + "px" }); calBox.hidden = false; calBox.querySelector("button").focus();
+}
+function calOpen(X, Y, ax) {                     // show the box beside the spot, inside the graph
+  calIn.hidden = false; calBox.style.maxWidth = "";
+  calBox.querySelector(".calQ").textContent = "Step " + picCal.pts.length + " of 4: the " + ax.toUpperCase() + " number at this spot:"; calBox.querySelector(".calErr").textContent = ""; calIn.value = ""; calBox.hidden = false;
+  const bw = calBox.offsetWidth, bh = calBox.offsetHeight, left = Math.min(Math.max(cv.offsetLeft + X + 14, cv.offsetLeft), cv.offsetLeft + cv.clientWidth - bw), top = Math.min(Math.max(cv.offsetTop + Y + 14, cv.offsetTop), cv.offsetTop + cv.clientHeight - bh);
+  calBox.style.left = left + "px"; calBox.style.top = top + "px"; calIn.focus();
+}
+cv.addEventListener("pointerdown", e => {        // while lining up, clicks on the picture mark the points instead of doing anything else
+  if (!picCal || e.button !== 0) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const p = pics[picCal.i]; if (!p) return calStop();
+  const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top, r = picRect(p), u = (mx - r.x) / r.w, v = (my - r.y) / r.h;
+  if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) return say("Click on the picture itself. (Esc stops lining up.)");
+  const last = picCal.pts[picCal.pts.length - 1];
+  if (last && !isFinite(last.val)) Object.assign(last, { u, v });   // the box is still waiting: this click moves that spot instead
+  else picCal.pts.push({ u, v, val: NaN });
+  redraw(); setTimeout(() => calOpen(mx, my, CAL_STEPS[picCal.pts.length - 1]), 0);   // after the click, so the box keeps the focus
+}, true);
+function calOk() {                               // the value typed for the spot just clicked
+  if (!picCal) { calBox.hidden = true; return; }   // OK on a message just closes it
+  const k = picCal.pts.length - 1, s = calIn.value.trim().replace(/,/g, ""), val = Number(s);
+  if (k < 0 || !s || !isFinite(val)) { calBox.querySelector(".calErr").textContent = "Type a number"; return calIn.focus(); }
+  calBox.hidden = true; picCal.pts[k].val = val;
+  if (k === 1 && Math.abs(picCal.pts[1].u - picCal.pts[0].u) < .02) { picCal.pts.pop(); redraw(); return say("Those two X spots are too close together. Click one further along the X axis."); }
+  if (k === 3 && Math.abs(picCal.pts[3].v - picCal.pts[2].v) < .02) { picCal.pts.pop(); redraw(); return say("Those two Y spots are too close together. Click one further up or down the Y axis."); }
+  redraw(); if (picCal.pts.length < 4) return calAsk();
+  const p = pics[picCal.i]; if (!p) return calStop();
+  const [a, b, c, d] = picCal.pts, sx = (b.val - a.val) / (b.u - a.u), sy = (d.val - c.val) / (d.v - c.v);   // graph units per picture width and height
+  p.cal = { xl: a.val - a.u * sx, xr: a.val + (1 - a.u) * sx, yt: c.val - c.v * sy, yb: c.val + (1 - c.v) * sy };
+  const r = picRect(p), cover = (Math.min(r.x + r.w, G.L + G.pw) - Math.max(r.x, G.L)) * (Math.min(r.y + r.h, G.T + G.ph) - Math.max(r.y, G.T)) / (G.pw * G.ph);
+  if (!(Math.min(r.x + r.w, G.L + G.pw) > Math.max(r.x, G.L) && Math.min(r.y + r.h, G.T + G.ph) > Math.max(r.y, G.T)) || !(r.w > 0) || !(r.h > 0) || cover < .01) {   // it would land off the graph you can see: put it back where it was
+    delete p.cal; return calNote(`That would put the picture off your graph (it came out as X ${fmtCal(p, a, b, "x")}, Y ${fmtCal(p, c, d, "y")}). Check the numbers: Y numbers come from the side of the picture, X numbers from along the bottom. If your graph shows a different range, open your scan or set X min / X max first. Then click Line up again.`); }
+  calStop("Lined up. The picture now sits on your graph's own axes and follows zoom. Drag it to nudge it, or use the % button to see through it.");
+}
+const fmtCal = (p, q1, q2, ax) => { const s = (q2.val - q1.val) / (ax === "x" ? q2.u - q1.u : q2.v - q1.v), base = ax === "x" ? q1.val - q1.u * s : q1.val - q1.v * s, f = v => String(+v.toPrecision(4));   // the range the picture would cover, in words
+  return ax === "x" ? f(base) + " to " + f(base + s) : f(base + s) + " to " + f(base); };
+const CAL_TIPS = ["Click a number on the picture's X axis (along the bottom)", "Click another X number along the bottom, far from the first", "Now click a number on the picture's Y axis (up the side)", "Click another Y number up the side, far from the first"];
+calBox.querySelector("button").onclick = calOk;
+calIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); calOk(); } });
+addEventListener("keydown", e => { if (picCal && e.key === "Escape") calStop("Lining up stopped."); });
+
 const picAt = e => {                             // which picture (and which part of it) is under the pointer
   if (!view || !pics.length) return null;
   const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
-  for (let i = pics.length - 1; i >= 0; i--) { const r = picRect(pics[i]);
+  for (let i = pics.length - 1; i >= 0; i--) { const r = picBox(pics[i]);
     if (Math.hypot(mx - (r.x + r.w - 11), my - (r.y + 11)) <= 9) return { i, part: "x" };
+    if (mx >= r.x + 3 && mx <= r.x + 43 && my >= r.y + 3 && my <= r.y + 21) return { i, part: "op" };   // the see-through button, top-left
+    if (mx >= r.x + 47 && mx <= r.x + 47 + PIC_CAL_W && my >= r.y + 3 && my <= r.y + 21) return { i, part: "cal" };   // the Line up button beside it
     if (mx >= r.x + r.w - 16 && mx <= r.x + r.w + 4 && my >= r.y + r.h - 16 && my <= r.y + r.h + 4) return { i, part: "grip" };
     if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) return { i, part: "body" }; }
   return null;
 };
 function dragPic(e, h) {                         // drag the picture to move it, or its bottom-right corner to resize it (it keeps its shape)
   cv.setPointerCapture(e.pointerId); drag = true; hov = null;
-  const p = pics[h.i], r0 = picRect(p); Object.assign(p, { fx: (r0.x - G.L) / G.pw, fy: (r0.y - G.T) / G.ph, fw: r0.w / G.pw, fh: r0.h / G.ph });   // its box hugs the picture again before it moves
-  const sx = e.clientX, sy = e.clientY, f0 = { ...p };
+  const p = pics[h.i], r0 = picRect(p), sx = e.clientX, sy = e.clientY;
+  if (p.cal && h.part === "body") {              // a lined-up picture moves in graph units, so a small nudge keeps it lined up
+    const c0 = { ...p.cal }, kx = (view.b - view.a) / G.pw, ky = (G.hi - G.lo) / G.ph;
+    const mv = ev => { const dx = (ev.clientX - sx) * kx, dy = (ev.clientY - sy) * ky; p.cal = { xl: c0.xl + dx, xr: c0.xr + dx, yt: c0.yt - dy, yb: c0.yb - dy }; redraw(); };
+    const end = () => { cv.removeEventListener("pointermove", mv); cv.removeEventListener("pointerup", end); cv.removeEventListener("pointercancel", end); drag = false; redraw(true); };
+    cv.addEventListener("pointermove", mv); cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end); return;
+  }
+  if (p.cal) { delete p.cal; say("Resizing un-pins the picture from the axes. Click Line up again to pin it."); }   // resizing by hand: it goes back to sitting in a box
+  Object.assign(p, { fx: (r0.x - G.L) / G.pw, fy: (r0.y - G.T) / G.ph, fw: r0.w / G.pw, fh: r0.h / G.ph });   // its box hugs the picture again before it moves
+  p.fx = Math.min(Math.max(0, p.fx), .97); p.fy = Math.min(Math.max(0, p.fy), .97); p.fw = Math.min(p.fw, 1 - p.fx); p.fh = p.fw * G.pw * p.ar / G.ph;   // a picture that was hanging off the graph comes back inside it
+  const f0 = { ...p };
   const move = ev => { const dx = (ev.clientX - sx) / G.pw, dy = (ev.clientY - sy) / G.ph;
     if (h.part === "grip") p.fw = Math.max(.03, Math.min(f0.fw + dx, 1 - p.fx, (1 - p.fy) * G.ph / (G.pw * p.ar))), p.fh = p.fw * G.pw * p.ar / G.ph;   // grows no further than the edge of the graph
     else { p.fx = Math.min(Math.max(0, f0.fx + dx), 1 - p.fw); p.fy = Math.min(Math.max(0, f0.fy + dy), Math.max(0, 1 - p.fh)); }   // stays inside the graph, so its X and corner are always reachable
@@ -1498,7 +1602,7 @@ function pastePic(blob) {                        // a screenshot from the clipbo
   if (!view) return say("Load a scan first, then paste the picture onto its graph.");
   const raw = new Image();
   raw.onload = () => { const img = cleanPic(raw), ar = raw.naturalHeight / raw.naturalWidth; let fw = Math.min(.45, raw.naturalWidth / G.pw); if (fw * G.pw * ar > G.ph * .6) fw = G.ph * .6 / (G.pw * ar);
-    pics.push({ img, fx: .03, fy: .03, fw, fh: fw * G.pw * ar / G.ph, ar }); draw(); say("Picture pasted. Drag it to move it, drag its bottom-right corner to resize it, and click its X to remove it."); };
+    pics.push({ img, fx: .03, fy: .03, fw, fh: fw * G.pw * ar / G.ph, ar }); draw(); say("Picture pasted. Drag it to move it, drag its bottom-right corner to resize it, and click its X to remove it. A picture of a graph? Click Line up on it to pin it to your axes."); };
   raw.onerror = () => say("That picture couldn't be read."); raw.src = URL.createObjectURL(blob);
 }
 function cleanPic(im) {                          // ready a screenshot for paper: a white background with no blue/grey cast, and crisp edges when it is printed bigger than it was taken
@@ -1658,12 +1762,18 @@ function render() {
   ctx.font = `15px ${GF}`; ctx.lineWidth = 1;
   ctx.fillStyle = P.tick; ctx.strokeStyle = P.grid;
   ctx.textAlign = "right"; ctx.textBaseline = "middle";
-  const yt = ticks(lo, hi, light ? 12 : 6);   // the printed graph has a finer grid
+  const stepOf = id => { const s = $(id).value.trim(), v = Number(s); return s && v > 0 ? v : 0; };   // a typed spacing for an axis's numbers (0: automatic)
+  const stepTicks = (a, b, st) => { if (!st || (b - a) / st > 500) return null; const out = []; for (let k = Math.ceil(a / st - 1e-9); k * st <= b + st * 1e-9; k++) out.push(+(k * st).toPrecision(12)); return out; };
+  const every = (ts, room, size) => { if (ts.length < 2) return 1; const gapPx = Math.abs(room(ts[1]) - room(ts[0])); return [1, 2, 5, 10, 20, 50, 100].find(n => n * gapPx >= size) || 100; };   // number every grid line, or every 2nd, 5th... so the numbers never crowd
+  const ystp = stepOf("ystep"), yt = stepTicks(lo, hi, ystp) || ticks(lo, hi, light ? 12 : 6);   // the printed graph has a finer grid
   const sci = yt.some(t => t !== 0 && (Math.abs(t) >= 1e5 || Math.abs(t) < 1e-3));   // any tiny/huge tick: all ticks in scientific
+  const yLab = t => sci ? t.toExponential(2) : String(+t.toPrecision(6)), yEv = ystp ? every(yt, py, 20) : 1;
   for (const t of yt) { const y = py(t); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
-    ctx.fillText(sci ? t.toExponential(2) : String(+t.toPrecision(6)), L - 8, y); }
+    if (Math.round(t / (ystp || 1)) % yEv === 0) ctx.fillText(yLab(t), L - 8, y); }
   ctx.textAlign = "center"; ctx.textBaseline = "top";
-  for (const t of ticks(view.a, view.b, Math.max(2, Math.floor(pw / (light ? 85 : 135))))) { const x = px(t); ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); ctx.fillText(fx(t, view.b - view.a), x, T + ph + 8); }
+  const xstp = stepOf("xstep"), xt = stepTicks(view.a, view.b, xstp) || ticks(view.a, view.b, Math.max(2, Math.floor(pw / (light ? 85 : 135))));
+  const xLab = t => xstp ? String(+t.toPrecision(10)) : fx(t, view.b - view.a), xEv = xstp ? every(xt, px, Math.max(...xt.map(t => ctx.measureText(xLab(t)).width)) + 14) : 1;
+  for (const t of xt) { const x = px(t); ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); if (Math.round(t / (xstp || 1)) % xEv === 0) ctx.fillText(xLab(t), x, T + ph + 8); }
   ctx.strokeStyle = P.tick; ctx.lineWidth = 1; ctx.beginPath();           // ruler marks along the two axes: small ones every 1, longer every 5th
   ctx.moveTo(L, T); ctx.lineTo(L, T + ph); ctx.lineTo(L + pw, T + ph);
   for (const { t, big } of minorTicks(view.a, view.b, pw)) { const x = Math.round(px(t)) + .5; ctx.moveTo(x, T + ph); ctx.lineTo(x, T + ph + (big ? 7 : 4)); }
@@ -1713,7 +1823,7 @@ function render() {
     ctx.setLineDash([]); ctx.lineCap = "butt";
   }
   for (const sp of specs) {                                            // specifications: solid = absolute, dotted = average
-    if (!specOK(sp) || !specShown(sp) || isNmSpec(sp)) continue;
+    if (!specOK(sp) || !specShown(sp) || isNmSpec(sp) || (S.length && !S.some(specOn))) continue;   // no spec lines when every scan shown is only for comparison
     const yv = specPlot(sp); if (!isFinite(yv)) continue;
     const x0 = px(Math.min(+sp.a, +sp.b)), x1 = px(Math.max(+sp.a, +sp.b)), Y = py(yv), up = (sp.op === "ge") !== ((sp.meas === "OD") !== odOn()) ? -1 : 1;   // ticks point to the passing side (O.D. runs the other way from percent)
     const res = SPOPT.pf || SPOPT.col ? specRes(sp, S) : null, lt = isLightBg(P.bg), GRN = lt ? "#0a8a2a" : "#4cd964", RED = lt ? "#d0202a" : "#ff5a7a";   // darker green and red on a light graph or paper
@@ -1741,12 +1851,26 @@ function render() {
     ctx.beginPath(); ctx.moveTo(px(l.x1), py(l.y1)); ctx.lineTo(px(l.x2), py(l.y2)); ctx.stroke(); ctx.restore(); };
   const rmode = light ? $("prshade").value : "shade";                   // the printed report can shade, outline, or skip the ranges
   if (rmode === "shade") ranges.forEach((r, k) => { if (r && shown[k]) { ctx.fillStyle = RC[k] + "2e"; ctx.fillRect(px(r.a), T, px(r.b) - px(r.a), ph); } });   // range shading goes under pasted pictures, so they keep their true colours
-  pics.forEach((p, i) => { const r = picRect(p);
-    ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.drawImage(p.img, r.x, r.y, r.w, r.h);   // smooth, sharp scaling for the bigger printed picture
-    if (!light && i === picHov && !drag) {                            // handles: a dashed frame, an X to remove it and a corner to resize it
+  pics.forEach((p, i) => { const r0 = picRect(p);
+    ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.globalAlpha = p.op ?? 1; ctx.drawImage(p.cal ? picClear(p) : p.img, r0.x, r0.y, r0.w, r0.h); ctx.globalAlpha = 1;   // a lined-up graph loses its white background, so only its curve sits on yours   // smooth, sharp scaling for the bigger printed picture
+    const r = picBox(p);                                              // the handles go on the part that is inside the graph
+    if (!light && picCal && picCal.i === i) for (const [k, q] of picCal.pts.entries()) {   // lining up: a cross on each spot clicked so far
+      const x = r0.x + q.u * r0.w, y = r0.y + q.v * r0.h, c = CAL_STEPS[k] === "x" ? "#ff3b30" : "#1a9fff";
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y); ctx.moveTo(x, y - 9); ctx.lineTo(x, y + 9); ctx.stroke();
+      ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke(); }
+    if (!light && (i === picHov || (picCal && picCal.i === i)) && !drag) {   // handles: a dashed frame, an X to remove it and a corner to resize it
+      ctx.fillStyle = picCal && picCal.i === i ? "#e08a00" : p.cal ? "rgba(20,120,60,.9)" : "rgba(20,30,45,.85)"; ctx.beginPath(); ctx.roundRect(r.x + 47, r.y + 3, PIC_CAL_W, 18, 9); ctx.fill();   // Line up: pin the picture to the graph's axes
+      ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(picCal && picCal.i === i ? "Step " + Math.min(4, picCal.pts.filter(q => isFinite(q.val)).length + 1) + "/4" : p.cal ? "Lined up" : "Line up", r.x + 47 + PIC_CAL_W / 2, r.y + 12.5); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+      if (picCal && picCal.i === i) {                                 // lining up: what to click next, right on the picture
+        const done = picCal.pts.filter(q => isFinite(q.val)).length, wait = picCal.pts.length > done, tip = wait ? "Type that number in the box, then press Enter" : CAL_TIPS[done] + "  (Esc stops)";
+        ctx.font = "bold 13px system-ui, sans-serif"; const tw = Math.min(ctx.measureText(tip).width + 20, r.w - 8);
+        ctx.fillStyle = "#e08a00"; ctx.beginPath(); ctx.roundRect(r.x + 4, r.y + 26, tw, 24, 6); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.textBaseline = "middle"; ctx.fillText(tip, r.x + 14, r.y + 38.5, tw - 20); ctx.textBaseline = "alphabetic"; }
       ctx.strokeStyle = "#1a9fff"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.strokeRect(r.x + .5, r.y + .5, r.w - 1, r.h - 1); ctx.setLineDash([]);
       ctx.fillStyle = "#d9322b"; ctx.beginPath(); ctx.arc(r.x + r.w - 11, r.y + 11, 8, 0, 7); ctx.fill();
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(r.x + r.w - 14, r.y + 8); ctx.lineTo(r.x + r.w - 8, r.y + 14); ctx.moveTo(r.x + r.w - 8, r.y + 8); ctx.lineTo(r.x + r.w - 14, r.y + 14); ctx.stroke();
+      ctx.fillStyle = "rgba(20,30,45,.85)"; ctx.beginPath(); ctx.roundRect(r.x + 3, r.y + 3, 40, 18, 9); ctx.fill();   // see-through level: click to step it, scroll over the picture to fine-tune
+      ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(Math.round((p.op ?? 1) * 100) + "%", r.x + 23, r.y + 12.5); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#1a9fff"; ctx.beginPath(); ctx.moveTo(r.x + r.w, r.y + r.h - 14); ctx.lineTo(r.x + r.w, r.y + r.h); ctx.lineTo(r.x + r.w - 14, r.y + r.h); ctx.fill();
     }
     ctx.restore(); });
@@ -2476,7 +2600,7 @@ cv.addEventListener("pointermove", e => {
   if (drag || !view) return;
   const pc = picAt(e), ph0 = pc ? pc.i : -1; if (ph0 !== picHov) { picHov = ph0; redraw(); }
   const mh0 = measHit(e), mv = mh0 ? mh0.l : null; if (mv !== measHov) { measHov = mv; redraw(); }   // the red X shows on the measurement you point at
-  const nh = noteHit(e); cv.style.cursor = !nh && measHit(e) ? (measHit(e).part === "x" ? "pointer" : "move") : !nh && pc ? (pc.part === "x" ? "pointer" : pc.part === "grip" ? "nwse-resize" : "move") : nh ? (nh.part === "dot" ? "grab" : nh.part === "grip" ? "nwse-resize" : "move") : xBtnAt(e) >= 0 || okBtnAt(e) >= 0 ? "pointer" : bandAt(e) >= 0 ? "zoom-in" : "crosshair";           // hint: a click here zooms
+  const nh = noteHit(e); cv.style.cursor = !nh && measHit(e) ? (measHit(e).part === "x" ? "pointer" : "move") : !nh && pc ? (picCal ? "crosshair" : pc.part === "x" || pc.part === "op" || pc.part === "cal" ? "pointer" : pc.part === "grip" ? "nwse-resize" : "move") : nh ? (nh.part === "dot" ? "grab" : nh.part === "grip" ? "nwse-resize" : "move") : xBtnAt(e) >= 0 || okBtnAt(e) >= 0 ? "pointer" : bandAt(e) >= 0 ? "zoom-in" : "crosshair";           // hint: a click here zooms
   if (dTab === "draw" && !signalMode) drawHover(e);                  // the Draw tab sets its own pointer and hover outline
   const f = frac(e); hov = f >= 0 && f <= 1 ? view.a + f * (view.b - view.a) : null; redraw();
 });
@@ -2530,7 +2654,7 @@ cv.addEventListener("pointerdown", e => {
   const ok = okBtnAt(e); if (ok >= 0) return acceptRange(ok);           // the check mark keeps it
   const nh = noteHit(e); if (nh) return dragNote(e, nh);               // grab a note to move it
   const mh = measHit(e); if (mh) { if (mh.part === "x") { lines = lines.filter(x => x !== mh.l); renderLines(); return draw(); } return dragMeas(e, mh); }   // a measurement: its X removes it, its label drags
-  const pc = picAt(e); if (pc) { if (pc.part === "x") { pics.splice(pc.i, 1); picHov = -1; return draw(); } return dragPic(e, pc); }   // or a pasted picture
+  const pc = picAt(e); if (pc) { if (pc.part === "x") { pics.splice(pc.i, 1); picHov = -1; return draw(); } if (pc.part === "cal") return calStart(pc.i); if (pc.part === "op") { const p = pics[pc.i], o = p.op ?? 1; p.op = o > .8 ? .75 : o > .55 ? .5 : o > .3 ? .25 : 1; say("Picture shown at " + Math.round(p.op * 100) + "%. Scroll over it to fine-tune."); return redraw(); } return dragPic(e, pc); }   // or a pasted picture
   cv.setPointerCapture(e.pointerId); drag = true; hov = null;
   const x0 = xAt(e), sx = e.clientX, hit = bandAt(e); let moved = false;
   const snap = (x, ev) => ev.shiftKey ? Math.round(x) : x;   // hold Shift: snap to whole nanometres
@@ -2553,7 +2677,7 @@ cv.addEventListener("dblclick", e => { if (dTab === "draw" && !signalMode) { con
   const m = measHit(e); if (m) { delete m.l.ox; delete m.l.oy; return redraw(true); }   // double-click a measurement's label: back to its own spot
   const b = noteHit(e); if (b && b.part === "grip") { delete b.nt.bw; return redraw(true); } b ? openNotePop(e, { note: b.nt }) : resetView(); });   // double-click the corner: automatic width again
 for (const id of ["xmin", "xmax"]) $(id).addEventListener("input", () => { if (view) { view = baseView(); zoomed = false; draw(); } });   // typed X limits apply right away
-for (const id of ["fNone", "fBand", "fLwp", "fSwp", "fAr", "fNotch", "fShow", "kT", "kR", "style", "pts", "title", "spec", "ymin", "ymax", "m1", "m2", "lv1", "lv2", "dec", "anShow", "anReport"]) for (const ev of ["input", "change"]) $(id).addEventListener(ev, draw);
+for (const id of ["fNone", "fBand", "fLwp", "fSwp", "fAr", "fNotch", "fShow", "kT", "kR", "style", "pts", "title", "spec", "ymin", "ymax", "xstep", "ystep", "m1", "m2", "lv1", "lv2", "dec", "anShow", "anReport"]) for (const ev of ["input", "change"]) $(id).addEventListener(ev, draw);
 // ---------- 5b. MODIFY TAB: shift and smooth, per scan ----------
 let modSel = "all";                              // which scan the Modify buttons change: a scan's id, or "all" (only offered when several are loaded)
 const targets = () => modSel === "all" || files.length < 2 ? files : files.filter(f => f.id === +modSel);
@@ -2970,7 +3094,7 @@ syncControls();
 
 // ---------- 6c. SPECS ON THE GRAPH: PASS / FAIL and the look of the lines and labels ----------
 function specRes(sp, S) {                        // one spec against every scan shown: did they all pass, and how many
-  const rs = S.map(s => checkSpec(sp, s)).filter(Boolean); if (!rs.length) return null;
+  const rs = S.filter(specOn).map(s => checkSpec(sp, s)).filter(Boolean); if (!rs.length) return null;
   const np = rs.filter(r => r.pass).length, pass = np === rs.length;
   return { pass, n: rs.length, np, word: sp.kind === "best" ? "BEST EFFORT" : pass ? "PASS" : "FAIL" };
 }
@@ -2996,7 +3120,7 @@ const ICON_FOR = {                               // which picture goes on which 
   setBtn: "gear", openbtn: "open", pastebtn: "paste", demo: "chart", clearbtn: "del", addcsv: "addfile", serAll: "check", serNone: "uncheck",
   fdOpen: "open", fdShow: "chart", fdAll: "check", fdNone: "uncheck", libAdd: "plus", libClear: "del", libDel: "del", libSave: "save",
   zoom: "zoomin", clear: "del", clearall: "del", reset: "zoomout", anClear: "del", addspec: "plus", specSetLoad: "open", specSetDel: "del",
-  specSetSave: "save", specCsvOut: "save", specCsvAll: "save", specCsvIn: "open", csv: "save", printbtn: "print", rptGo: "print",
+  specSetSave: "save", specCsvOut: "save", specCsvAll: "save", specCsvIn: "open", csv: "save", pdfbtn: "doc", printbtn: "print", rptGo: "print",
   "tab:data": "doc", "tab:library": "books", "tab:modify": "pencil", "tab:display": "monitor", "tab:ranges": "ruler", "tab:annotate": "note",
   "tab:specs": "specs", "tab:filter": "chart", "tab:export": "save", "tab:ocr": "ocr", "tab:tips": "bulb",
   "tab:draw": "brush", dDelSel: "del", dClear: "del", dUndo: "undo", dRedo: "redo",
@@ -3010,6 +3134,10 @@ for (const [k, name] of Object.entries(ICON_FOR)) {
 
 // ---------- 6b. MOUSE WHEEL ON NUMBER FIELDS (click in the box first, then scroll) ----------
 const NUMBOX = "#xmin, #xmax, #ymin, #ymax, #shfrom, #shto, #shx, #shy, #smfrom, #smto, #lv1, #lv2, .specrow input, #typed input:not([readonly])";
+cv.addEventListener("wheel", e => {                 // scroll over a pasted picture to make it more or less see-through
+  const pc = picAt(e); if (!pc) return; e.preventDefault();
+  const p = pics[pc.i]; p.op = Math.round(Math.min(1, Math.max(.1, (p.op ?? 1) + (e.deltaY < 0 ? .05 : -.05))) * 100) / 100; redraw();
+}, { passive: false });
 addEventListener("wheel", e => {
   const el = e.target;
   if (!(el instanceof HTMLInputElement) || el !== document.activeElement || !el.matches(NUMBOX)) return;   // only the box you clicked in, so page scrolling is safe
@@ -3029,14 +3157,15 @@ addEventListener("wheel", e => {
 // ---------- 7. SAVING ----------
 const save = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 async function saveAs(blob, suggested) {        // a real Save As window where the browser has one (Chrome, Edge); anywhere else, ask for the name here
+  const png = /\.png$/i.test(suggested), ext = png ? ".png" : ".csv", extRe = png ? /\.png$/i : /\.csv$/i;   // a CSV file or a PNG picture
   if (window.showSaveFilePicker) {
     try {
-      const h = await showSaveFilePicker({ suggestedName: suggested, types: [{ description: "CSV file", accept: { "text/csv": [".csv"] } }] });
+      const h = await showSaveFilePicker({ suggestedName: suggested, types: [png ? { description: "PNG picture", accept: { "image/png": [".png"] } } : { description: "CSV file", accept: { "text/csv": [".csv"] } }] });
       const w = await h.createWritable(); await w.write(blob); await w.close(); return;
     } catch (e) { if (e && e.name === "AbortError") return; }   // Cancel in that window: nothing is saved. Any other problem falls back to asking below.
   }
-  const asked = prompt("Save as (file name):", suggested.replace(/\.csv$/i, "")); if (asked === null) return;   // Cancel: nothing is saved
-  let name = asked.trim().replace(/[\\/:*?"<>|]/g, "_") || "data"; if (!/\.csv$/i.test(name)) name += ".csv";
+  const asked = prompt("Save as (file name):", suggested.replace(extRe, "")); if (asked === null) return;   // Cancel: nothing is saved
+  let name = asked.trim().replace(/[\\/:*?"<>|]/g, "_") || "data"; if (!extRe.test(name)) name += ext;
   save(blob, name);
 }
 $("csv").onclick = () => {                       // every column, only the rows inside the active range (or the current view)
@@ -3045,13 +3174,14 @@ $("csv").onclick = () => {                       // every column, only the rows 
   const lines = [cols.map(c => esc(c.name)).join(",")];
   const sh = shiftedDs(files[0]), XS = sh ? sh.X : X, edited = sh || files[0].smooths.length;
   const PY = new Map(cols.filter(c => edited && c.kind === "num" && c !== cols[0]).map(c => [c, processedY(c, sh, XS, files[0].smooths)]));   // shifted and smoothed columns, as shown
+  const bent = cols.some(c => fxBase.has(c));     // the Play tab has bent or shaken the scan: those numbers are saved as shown too
   const cell = (c, i, k) => {                    // edited numbers are saved as shown; untouched cells keep their original text
-    if (!edited || c.kind !== "num") return c.raw[i];
-    if (c === cols[0]) return XS[k] !== X[i] ? String(XS[k]) : c.raw[i];
-    const y = PY.get(c)[k]; return y !== c.v[i] ? String(rnd(y)) : c.raw[i];
+    if (c.kind !== "num" || (!edited && !bent)) return c.raw[i];
+    if (c === cols[0]) return edited && XS[k] !== X[i] ? String(XS[k]) : c.raw[i];
+    const fb = fxBase.get(c), y = edited ? PY.get(c)[k] : c.v[i]; return y !== (fb ? fb[i] : c.v[i]) ? String(rnd(y)) : c.raw[i];
   };
   for (let k = 0; k < n; k++) { const i = sh && sh.ord ? sh.ord[k] : k; if (XS[k] >= r.a && XS[k] <= r.b) lines.push(cols.map(c => esc(cell(c, i, k))).join(",")); }
-  const tag = [edited && "edited", ranges[cur] && "range"].filter(Boolean).join(" ");   // the suggested name says what was done to it
+  const tag = [bent && "bent", edited && "edited", ranges[cur] && "range"].filter(Boolean).join(" ");   // the suggested name says what was done to it
   saveAs(new Blob([lines.join("\n")], { type: "text/csv" }), shortName(files[0].fname) + (tag ? " " + tag : "") + ".csv");
 };
 
@@ -3111,6 +3241,7 @@ function sideTable(t) {                          // turn the Multi table on its 
     return [ok && !(u === "%" && label.endsWith("%")) ? label + " (" + u + ")" : label, ...vals.map((v, i) => ok && m[i] ? m[i][1] : v)]; }) };
 }
 function specReport(S) {                         // the spec check, for the report: the same results as the Specs table on the page
+  S = S.filter(specOn);
   const ok = specs.filter(sp => specOK(sp) && specShown(sp)); if (!ok.length || !S.length) return null;
   const range = specRange, word = (sp, r) => r.pass ? (sp.kind === "best" ? "BEST EFFORT" : "PASS") : "FAIL";
   if (S.length > 1) {                            // several scans: one row per spec and a column per scan, which is what keeps a long list on one page
@@ -3141,7 +3272,8 @@ function rptTable(t) {                           // build one report table; its 
 }
 function preparePrint() {                        // fill in the print-only parts: the graph picture, legend, date/time, the boxes (Filter I.D. and Filter Data) and any tables, as the Report style asks
   if ($("app").hidden || !view) return;
-  fxLeave();                                                           // the Play tab's effects never reach the printed report
+  if (fxPrintKeep) { if (fxVibId) { cancelAnimationFrame(fxVibId); fxVibId = 0; } fxOvStop(); fxBendOn = false; fxLabels(); }   // printed from the Play tab: the scan stays bent (shaking stops where it is)
+  else fxLeave();                                                      // otherwise the Play tab's effects never reach the printed report
   const S = active(), st = rpt.style || "auto", custom = st === "custom", multi = st.startsWith("m-") || (st === "auto" && S.length > 1), wide = multi || custom;
   const forced = st === "auto" || custom ? null : st.replace("m-", "");   // the filter type the style asks for (null: work it out as the panel does)
   const all = (multi || custom) && S.length ? multiTable(forced, S) : null;
@@ -3220,7 +3352,10 @@ const RI = RPT.map(([k, label]) => { const l = document.createElement("label"), 
   i.onkeydown = e => { if (e.key === "Enter") $("rptGo").click(); }; l.append(label, i); $("rptFields").append(l); return i; });
 const closeRpt = () => { $("rptDlg").hidden = true; };
 $("rptTitle").onkeydown = RI[0].onkeydown;
-$("printbtn").onclick = () => { $("rptTitle").value = rpt.title || ""; RI.forEach((i, n) => i.value = rpt[RPT[n][0]] || ""); $("rptStamp").checked = rpt.stamp; $("rptStyle").value = rpt.style; if (!$("rptStyle").value) $("rptStyle").value = "auto"; customList(); $("rptDlg").hidden = false; $("rptTitle").focus(); };
+let toPdf = false;                               // Save as PDF goes through the same report window and the browser's print window
+const goText = t => { const b = $("rptGo"), tn = [...b.childNodes].reverse().find(n => n.nodeType === 3); if (tn) tn.textContent = t; else b.append(t); };
+$("pdfbtn").onclick = () => { $("printbtn").onclick(); toPdf = true; goText("Save as PDF"); };
+$("printbtn").onclick = () => { toPdf = false; goText("Print"); $("rptTitle").value = rpt.title || ""; RI.forEach((i, n) => i.value = rpt[RPT[n][0]] || ""); $("rptStamp").checked = rpt.stamp; $("rptStyle").value = rpt.style; if (!$("rptStyle").value) $("rptStyle").value = "auto"; customList(); $("rptDlg").hidden = false; $("rptTitle").focus(); };
 $("rptCancel").onclick = closeRpt;
 $("rptDlg").addEventListener("pointerdown", e => { if (e.target === $("rptDlg")) closeRpt(); });
 $("rptDlg").addEventListener("keydown", e => { if (e.key === "Escape") closeRpt(); });
@@ -3228,7 +3363,16 @@ $("rptGo").onclick = () => {
   rpt.title = $("rptTitle").value.trim(); RI.forEach((i, n) => rpt[RPT[n][0]] = i.value.trim()); rpt.stamp = $("rptStamp").checked; rpt.style = $("rptStyle").value;
   const cks = [...$("rptCkList").querySelectorAll("input")]; if (rpt.style === "custom" && cks.length) rpt.cvals = [...(rpt.cvals || []).filter(k => !cks.some(c => c.value === k)), ...cks.filter(c => c.checked).map(c => c.value)];   // numbers this scan doesn't have stay as you left them
   try { if (rpt.cvals) localStorage.setItem("plotCustomVals", JSON.stringify(rpt.cvals)); localStorage.setItem("plotRptStyle", rpt.style); localStorage.setItem("plotOperator", rpt.op); localStorage.setItem("plotInstrument", rpt.inst); localStorage.setItem("plotStamp", rpt.stamp ? "1" : "0"); } catch (e) {}
-  closeRpt(); preparePrint(); $("printImg").decode().catch(() => {}).then(() => window.print());
+  closeRpt(); preparePrint();
+  const t0 = document.title;
+  if (toPdf) {                                   // the browser names the PDF after the page title, so it gets the report's own name for a moment
+    const nm = [rpt.title, rpt.pn, rpt.sn, rpt.lot].filter(Boolean).join(" ") || (files[0] && files[0].fname || "Report").replace(/\.\w+$/, "");
+    const d = new Date(), ymd = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");   // today's local date
+    document.title = (nm + " " + ymd).replace(/[\\/:*?"<>|]+/g, "-");
+    addEventListener("afterprint", () => { document.title = t0; }, { once: true });
+    say("In the print window, set Destination (or Printer) to \"Save as PDF\" or \"Microsoft Print to PDF\", then click Save.");
+  }
+  $("printImg").decode().catch(() => {}).then(() => window.print());
 };
 for (const id of ["tempC", "aoi", "pol"]) for (const ev of ["input", "change"]) $(id).addEventListener(ev, () => {   // outline a changed condition on screen right away
   const v = $(id).value.trim(), def = { tempC: "22", aoi: "0", pol: "Random" }[id];
@@ -3391,6 +3535,7 @@ const playSay = t => $("playMsg").textContent = t;
 // ---------- 9d. PLAY TAB: just-for-fun effects (noise, vibrate, bend, falling cards, equalizer) ----------
 // The real numbers are copied the first time an effect touches them (fxBase). Restore, leaving the Play tab, and printing all put them back. Export is unaffected: it uses the original file text.
 var fxOn;                                        // set once any effect has been used (var, so the tab code above can ask before this block has run)
+var fxPrintKeep = false;                         // true while a report is printed from the Play tab's Keep it buttons: the bent scan goes on the paper
 const fxBase = new Map(), fxShape = new Map();   // column -> the real numbers; column -> the numbers without noise (real numbers plus any bending)
 const fxCols = () => { const A = active(), L = [...document.querySelectorAll("#series label")].filter(l => l.firstChild.checked); return A.map((s, i) => ({ s, c: L[i]._s.c })); };
 function fxKeep(c) { if (!fxBase.has(c)) { fxBase.set(c, Array.from(c.v)); fxShape.set(c, Array.from(c.v)); } fxOn = true; return fxShape.get(c); }
@@ -3439,7 +3584,7 @@ $("fxNoise").onclick = () => { if (!view) return playSay("Load a scan first."); 
 $("fxVib").onclick = fxVibrate; $("fxRestore").onclick = () => { fxVibStop(); fxOvStop(); fxRestore(); playSay("The real scan is back."); };
 
 // ----- bend: grab the curve and pull it (a smooth hill that follows the pointer) -----
-$("fxBend").onclick = () => { fxBendOn = !fxBendOn; fxLabels(); playSay(fxBendOn ? "Bend is on: drag the scan up or down. Ranges and zoom are paused until you turn it off." : "Bend is off."); };
+$("fxBend").onclick = () => { fxBendOn = !fxBendOn; fxLabels(); playSay(fxBendOn ? "Bend is on: grab the scan and drag it (Pull picks up and down, sideways, or any way). Ranges and zoom are paused until you turn it off." : "Bend is off."); };
 cv.addEventListener("pointerdown", e => {
   if (!fxBendOn || !view || e.button !== 0 || e.ctrlKey) return;
   const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
@@ -3453,11 +3598,21 @@ cv.addEventListener("pointerdown", e => {
   if (!best || bd > 40) return;                                                // not near a curve: the click works as usual
   e.stopImmediatePropagation(); e.preventDefault();
   fxVibStop(); cv.setPointerCapture(e.pointerId); drag = true; hov = null; cv.style.cursor = "grabbing";
-  const c = best.c, X = best.s.X, x0 = X[bi], sigma = Number($("fxBW").value) * (view.b - view.a), y0 = yAt(e);
+  const c = best.c, X = best.s.X, x0 = X[bi], sigma = Number($("fxBW").value) * (view.b - view.a), y0 = yAt(e), xg0 = xAt(e), dir = $("fxDir").value;
   const shape = fxKeep(c), startV = Array.from(c.v), startS = shape.slice();
+  const N = X.length, asc = X[N - 1] >= X[0];
+  const valAt = (A, x) => {                      // the curve's value at any x (straight line between its points)
+    let lo = 0, hi = N - 1;
+    if (asc ? x <= X[0] : x >= X[0]) return A[0]; if (asc ? x >= X[hi] : x <= X[hi]) return A[hi];
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if ((X[m] <= x) === asc) lo = m; else hi = m; }
+    const t = (x - X[lo]) / (X[hi] - X[lo] || 1); return A[lo] + (A[hi] - A[lo]) * t;
+  };
   const move = ev => {
-    const dy = yAt(ev) - y0;
-    for (let i = 0; i < startV.length; i++) { const w = Math.exp(-.5 * ((X[i] - x0) / sigma) ** 2); if (w < 1e-4) { c.v[i] = startV[i]; shape[i] = startS[i]; continue; } c.v[i] = startV[i] + dy * w; shape[i] = startS[i] + dy * w; }
+    const dy = dir === "x" ? 0 : yAt(ev) - y0;
+    const dx = dir === "y" ? 0 : Math.max(-1.5 * sigma, Math.min(1.5 * sigma, xAt(ev) - xg0));   // sideways: capped so the curve never folds back over itself
+    for (let i = 0; i < startV.length; i++) { const w = Math.exp(-.5 * ((X[i] - x0) / sigma) ** 2); if (w < 1e-4) { c.v[i] = startV[i]; shape[i] = startS[i]; continue; }
+      const xs = X[i] - dx * w;                  // a sideways pull: each point takes the value from a little way back, so that part of the scan slides along
+      c.v[i] = (dx ? valAt(startV, xs) : startV[i]) + dy * w; shape[i] = (dx ? valAt(startS, xs) : startS[i]) + dy * w; }
     fxChanged();
   };
   const up = () => { cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up); cv.removeEventListener("pointercancel", up); drag = false; cv.style.cursor = "grab"; };
@@ -3722,6 +3877,23 @@ function fxStars() {
   });
 }
 $("fxMyst").onclick = fxMyst; $("fxStars").onclick = fxStars;
+
+// ----- keep it: save or print the scan as the Play tab has left it -----
+$("fxPng").onclick = () => {                     // the graph and any show running over it, in one picture
+  if (!view) return playSay("Load a scan first.");
+  const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
+  const x = c.getContext("2d"); x.drawImage(cv, 0, 0); if (!fxc.hidden) x.drawImage(fxc, 0, 0, c.width, c.height);
+  c.toBlob(b => { if (b) saveAs(b, shortName(files[0].fname) + " play.png"); }, "image/png");
+};
+$("fxCsv").onclick = () => { if (!view) return playSay("Load a scan first."); $("csv").onclick(); };
+const fxReport = btn => {                        // the usual report window, but the bent scan stays for the paper
+  if (!view) return playSay("Load a scan first.");
+  fxPrintKeep = true; $(btn).onclick();
+  playSay("The report keeps the scan as it is now. Shows like Falling cards don't go on paper: use Save picture for those.");
+};
+$("fxPdf").onclick = () => fxReport("pdfbtn"); $("fxPrint").onclick = () => fxReport("printbtn");
+addEventListener("afterprint", () => { fxPrintKeep = false; });
+$("rptCancel").addEventListener("click", () => { fxPrintKeep = false; });
 function fxLeave() {                             // stop everything and put the real numbers back (leaving the tab, printing)
   if (!fxOn) return;
   fxVibStop(); fxOvStop(); fxBendOn = false; fxLabels();
@@ -3744,7 +3916,7 @@ function clearGraph() {                           // back to the empty starting 
   files = []; scanNo = 0; cols = []; n = 0; X = []; xkind = "num"; view = null; zoomed = false; hov = null; ySaved = null; drag = false;
   ranges = Array(6).fill(null); shown = Array(6).fill(true); cur = 0; notes = []; noteBoxes = []; pics = []; picHov = -1; shiftStamp++;
   closeText(false); shapes = []; dsel = dHov = dcur = null; dUndo = []; dRedo = []; dButtons();   // drawings go with the graph
-  for (const id of ["title", "spec", "shfrom", "shto", "shx", "shy", "smfrom", "smto", "xmin", "xmax", "ymin", "ymax"]) $(id).value = "";
+  for (const id of ["title", "spec", "shfrom", "shto", "shx", "shy", "smfrom", "smto", "xmin", "xmax", "ymin", "ymax", "xstep", "ystep"]) $(id).value = "";
   TI.forEach(([a, b]) => { a.value = b.value = ""; });
   $("series").innerHTML = ""; for (const id of ["stats", "specTbl", "edges", "bandTbl"]) $(id).innerHTML = "";
   for (const id of ["specTblBox", "edgeBox", "bandBox"]) $(id).hidden = true;
