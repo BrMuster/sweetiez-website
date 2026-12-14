@@ -166,7 +166,6 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .modstack { display: grid; gap: .6rem; }   /* shift row above smooth row, each on one line, under the graph */
   #modfile { max-width: 10.5rem; }
   .modcard { display: grid; gap: .45rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: 6px; }
-  .modhead { margin-bottom: .5rem; }
   .modstack { grid-template-columns: repeat(auto-fit, minmax(19rem, 24rem)); align-items: stretch; }   /* Shift and Smooth: two boxes side by side */
   .modcard { display: flex; flex-direction: column; gap: .6rem; }
   .modtitle { display: flex; align-items: center; gap: .5rem; }
@@ -511,6 +510,12 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     </div>
     <div class="tipcol">
       <div class="modstack" id="modside" hidden>
+        <div class="modcard">   <!-- which curve the boxes below change -->
+          <div class="controls">
+            <label class="txt"><b>Change</b> <select id="modfile" aria-label="Which CSV the shift and smooth buttons change"></select></label>
+            <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="Each CSV keeps its own shifts and smoothing. Pick “All files” to change them together. Your files themselves are never changed.">?</span>
+          </div>
+        </div>
         <div class="modcard">
           <div class="modtitle"><b>Shift data</b> <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="Moves the scan by this amount, + or −. Leave the range blank to move everything, or fill in one or both ends to move only that part. Each click adds on to what is already applied, and the range means the wavelengths you see on the graph when you click. Temp shows the scan as it would look cold, and changes the graph as soon as you set it: cooling moves the whole spectrum to shorter wavelengths by the same percentage everywhere. The scan is taken as measured at 22 °C, and Cold shift is how far it moves at −196 °C (liquid nitrogen), in a straight line in between. A 2% shift moves 9500 nm to 9310 nm and 4800 nm to 4704 nm. Reset puts everything back, temperature too.">?</span></div>
           <div class="modform">
@@ -584,10 +589,6 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
         <span class="hint">Printed under the title.</span>
       </div>
     </div>
-      <div class="controls modhead">
-        <label class="txt"><b>Change</b> <select id="modfile" aria-label="Which CSV the shift and smooth buttons change"></select></label>
-        <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="Each CSV keeps its own shifts and smoothing. Pick “All files” to change them together. Your files themselves are never changed.">?</span>
-      </div>
     </div>
       </div>
     </div>
