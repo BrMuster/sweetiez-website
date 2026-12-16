@@ -939,10 +939,13 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
         <span class="hint">Paste a picture first (Ctrl+V).</span></div>
       <div class="bar"><b>AI gibberish</b>
         <label class="txt">Slop <input type="range" id="fxSlop" min="0" max="100" value="0" aria-label="Slop: how much the lettering turns into AI gibberish"> <span id="fxSlopV">Normal</span></label>
-        <span class="hint">Your numbers are not changed, only how they are lettered.</span></div>
+        <span class="hint">Your numbers are not changed, only how they are lettered. Pictures pasted on the graph melt too.</span></div>
       <div class="bar"><b>Zalgo</b>
         <label class="txt">Normal <input type="range" id="fxZal" min="0" max="100" value="0" aria-label="Zalgo: from normal to cursed text"> Cursed</label>
         <span class="hint">Use Keep it below to print either one.</span></div>
+      <div class="bar"><b>Death metal</b>
+        <label class="txt">Readable <input type="range" id="fxMetal" min="0" max="100" value="0" aria-label="Death metal: how spiky and hard to read the lettering gets"> Unreadable</label>
+        <span class="hint">The graph's lettering turns into a thorny band logo.</span></div>
       <div class="bar"><b>Screensavers</b>
         <button type="button" id="fxMyst" title="Two bouncing outlines leave colour trails over your scan">▶ Mystify</button>
         <button type="button" id="fxStars" title="Fly through the stars, then they settle into your scan">▶ Starfield</button></div>
@@ -1601,6 +1604,59 @@ function picClear(p) {                           // the picture with its white b
     if (lt >= 245) d[k + 3] = 0; else if (lt > 200) d[k + 3] = Math.round(d[k + 3] * (245 - lt) / 45); }   // white goes, near-white fades, so edges stay smooth
   x.putImageData(im, 0, 0); return p.clear = c;
 }
+var fxGrain = 0, fxShake = false;                // Play tab: a new number for each roll of noise (0 = none), and whether Vibrate is shaking things
+function picFx(p, src) {                         // a pasted picture with the Play tab's effects on it: AI gibberish melts it, Zalgo drips off its ink, noise adds grain
+  if (!slop && !zal && !fxGrain) return src;
+  const amt = Number($("fxAmt").value) / 100, key = [slop, zal, fxGrain, amt].join(), mk = slop + "," + zal;
+  if (p.fxKey === key && p.fxSrc === src) return p.fxCv;
+  if (fxGrain && p.fxMk === mk && p.fxSrc === src) return addGrain(p, key, amt);   // only the grain changed (Vibrate): reuse the melted picture
+  const sw = src.width, sh = src.height, k = Math.min(1, 1000 / Math.max(sw, sh)), W = Math.max(1, Math.round(sw * k)), H = Math.max(1, Math.round(sh * k));
+  const a = document.createElement("canvas"); a.width = W; a.height = H;
+  const ax = a.getContext("2d", { willReadFrequently: true }); ax.drawImage(src, 0, 0, W, H);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const cx = c.getContext("2d", { willReadFrequently: true });
+  let h = p.seed || (p.seed = (Math.random() * 4294967296) >>> 0);
+  const rnd = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296;   // the same picture always melts the same way at the same setting
+  const S = ax.getImageData(0, 0, W, H).data;
+  if (slop) {                                    // wobble: every pixel is taken from a little way off, along slow waves, so straight strokes go soft and bendy
+    const out = cx.createImageData(W, H), d = out.data, A = slop * Math.max(2, W * .011), L1 = Math.max(8, W * .035), L2 = Math.max(14, W * .085);
+    const p1 = rnd() * 7, p2 = rnd() * 7, p3 = rnd() * 7, p4 = rnd() * 7, T = 2 * Math.PI;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const sx = Math.round(x + A * (Math.sin(y / L1 * T + p1) + .6 * Math.sin((x + y) / L2 * T + p2)));
+      const sy = Math.round(y + A * (Math.sin(x / L1 * T + p3) + .6 * Math.sin((x - y) / L2 * T + p4)));
+      const o = (y * W + x) * 4, i = (Math.min(H - 1, Math.max(0, sy)) * W + Math.min(W - 1, Math.max(0, sx))) * 4;
+      d[o] = S[i]; d[o + 1] = S[i + 1]; d[o + 2] = S[i + 2]; d[o + 3] = S[i + 3];
+    }
+    cx.putImageData(out, 0, 0);
+    const n = Math.round(slop * slop * 90), sz = Math.max(4, Math.min(W, H) * .045);   // then bits of it are copied a little way along, like the doubled, half-letters of AI lettering
+    for (let j = 0; j < n; j++) {
+      const w = sz * (.5 + rnd()), hh = sz * (.5 + rnd()), x = rnd() * (W - w), y = rnd() * (H - hh), dx = (rnd() - .5) * sz * 1.6, dy = (rnd() - .5) * sz * .5;
+      cx.globalAlpha = .55 + rnd() * .45; cx.drawImage(c, x, y, w, hh, x + dx, y + dy, w * (.8 + rnd() * .4), hh * (.85 + rnd() * .3));
+    }
+    cx.globalAlpha = 1;
+  } else cx.drawImage(a, 0, 0);
+  if (zal) {                                     // Zalgo: drips running up and down off the darkest ink
+    const bg = [0, 1, 2].map(ch => (S[ch] + S[(W - 1) * 4 + ch] + S[((H - 1) * W) * 4 + ch] + S[(H * W - 1) * 4 + ch]) / 4);   // the background: the four corners
+    const many = Math.round(Math.min(6000, zal * W * H / 300)), len = H * .08 * zal * zal + H * .01;
+    cx.lineWidth = Math.max(1, W / 700); cx.lineCap = "round";
+    for (let j = 0, tries = 0; j < many && tries < many * 20; tries++) {
+      const x = Math.floor(rnd() * W), y = Math.floor(rnd() * H), i = (y * W + x) * 4;
+      if (S[i + 3] < 128 || Math.abs(S[i] - bg[0]) + Math.abs(S[i + 1] - bg[1]) + Math.abs(S[i + 2] - bg[2]) < 150) continue;
+      j++; const up = rnd() < .5, l = len * (.2 + rnd()), wig = (rnd() - .5) * l * .4;
+      cx.strokeStyle = `rgba(${S[i]},${S[i + 1]},${S[i + 2]},${.5 + rnd() * .5})`;
+      cx.beginPath(); cx.moveTo(x, y); cx.quadraticCurveTo(x + wig, y + (up ? -l : l) / 2, x - wig * .5, y + (up ? -l : l)); cx.stroke();
+    }
+  }
+  p.fxMelt = c; p.fxMk = mk; p.fxSrc = src;
+  if (fxGrain) return addGrain(p, key, amt);
+  p.fxKey = key; return p.fxCv = c;
+}
+function addGrain(p, key, amt) {                 // noise: fresh grain for every roll, as strong as the Amount slider
+  const m = p.fxMelt, mx = m.getContext("2d", { willReadFrequently: true }), im = mx.getImageData(0, 0, m.width, m.height), d = im.data, g = amt * 400;
+  for (let o = 0; o < d.length; o += 4) { if (!d[o + 3]) continue; const r = (Math.random() - .5) * g; d[o] += r; d[o + 1] += r; d[o + 2] += r; }
+  const c = p.fxGc && p.fxGc.width === m.width && p.fxGc.height === m.height ? p.fxGc : (p.fxGc = Object.assign(document.createElement("canvas"), { width: m.width, height: m.height }));
+  c.getContext("2d").putImageData(im, 0, 0); p.fxKey = key; return p.fxCv = c;
+}
 
 // ----- line up a pasted graph with the axes: click two known X numbers and two known Y numbers on the picture -----
 let picCal = null;                               // { i, pts: [{ u, v, val }] } while lining up picture i
@@ -1962,7 +2018,8 @@ function render() {
   const rmode = light ? $("prshade").value : "shade";                   // the printed report can shade, outline, or skip the ranges
   if (rmode === "shade") ranges.forEach((r, k) => { if (r && shown[k]) { ctx.fillStyle = RC[k] + "2e"; ctx.fillRect(px(r.a), T, px(r.b) - px(r.a), ph); } });   // range shading goes under pasted pictures, so they keep their true colours
   if (!picsAway) pics.forEach((p, i) => { const r0 = picRect(p);
-    ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.globalAlpha = p.op ?? 1; ctx.drawImage(p.cal ? picClear(p) : p.img, r0.x, r0.y, r0.w, r0.h); ctx.globalAlpha = 1;   // a lined-up graph loses its white background, so only its curve sits on yours   // smooth, sharp scaling for the bigger printed picture
+    ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.globalAlpha = p.op ?? 1; { const j = fxShake ? Math.max(1, Number($("fxAmt").value) * .4) : 0;   // Vibrate shakes pictures too
+      ctx.drawImage(picFx(p, p.cal ? picClear(p) : p.img), r0.x + (Math.random() - .5) * j, r0.y + (Math.random() - .5) * j, r0.w, r0.h); } ctx.globalAlpha = 1;   // a lined-up graph loses its white background, so only its curve sits on yours   // smooth, sharp scaling for the bigger printed picture
     const r = picBox(p);                                              // the handles go on the part that is inside the graph
     if (!light && picCal && picCal.i === i) for (const [k, q] of picCal.pts.entries()) {   // lining up: a cross on each spot clicked so far
       const x = r0.x + q.u * r0.w, y = r0.y + q.v * r0.h, c = CAL_STEPS[k] === "x" ? "#ff3b30" : "#1a9fff";
@@ -3715,7 +3772,7 @@ const playSay = t => $("playMsg").textContent = t;
 // ---------- 9d. PLAY TAB: just-for-fun effects (noise, vibrate, bend, falling cards, equalizer) ----------
 // The real numbers are copied the first time an effect touches them (fxBase). Restore, leaving the Play tab, and printing all put them back. Export is unaffected: it uses the original file text.
 var fxOn;                                        // set once any effect has been used (var, so the tab code above can ask before this block has run)
-var slop = 0, zal = 0;                           // Play tab lettering, 0 to 1: AI gibberish and Zalgo. Only the drawn words are changed, never the data
+var slop = 0, zal = 0, metal = 0;                         // Play tab lettering, 0 to 1: AI gibberish and Zalgo. Only the drawn words are changed, never the data
 var fxPrintKeep = false;                         // true while a report is printed from the Play tab's Keep it buttons: the bent scan goes on the paper
 const fxBase = new Map(), fxShape = new Map();   // column -> the real numbers; column -> the numbers without noise (real numbers plus any bending)
 const fxCols = () => { const A = active(), L = [...document.querySelectorAll("#series label")].filter(l => l.firstChild.checked); return A.map((s, i) => ({ s, c: L[i]._s.c })); };
@@ -3732,10 +3789,11 @@ function fxNoise() {                             // the shape plus fresh random 
     const amp = (mx - mn) * amt * .5;
     fxPut(c, b.map(y => isFinite(y) ? y + gauss() * amp : y));
   }
+  if (pics.length) { fxGrain++; fxOn = true; }   // pasted pictures get grain too
   fxChanged();
 }
-function fxClean() { for (const [c, b] of fxShape) fxPut(c, b); fxChanged(); }   // noise off, bending kept
-function fxRestore() { for (const [c, b] of fxBase) fxPut(c, b); fxBase.clear(); fxShape.clear(); fxChanged(); }
+function fxClean() { fxGrain = 0; for (const [c, b] of fxShape) fxPut(c, b); fxChanged(); }   // noise off, bending kept
+function fxRestore() { fxGrain = 0; for (const [c, b] of fxBase) fxPut(c, b); fxBase.clear(); fxShape.clear(); fxChanged(); }
 let fxVibId = 0, fxBendOn = false, fxOv = null;
 function fxLabels() {
   $("fxVib").textContent = fxVibId ? "■ Stop" : "▶ Vibrate";
@@ -3749,7 +3807,7 @@ function fxLabels() {
   $("fxStamp").textContent = fxOv && fxOv.kind === "stamp" ? "■ Stop" : "▶ Picture curve";
   if (!fxBendOn) cv.style.cursor = "";
 }
-function fxVibStop() { if (!fxVibId) return; cancelAnimationFrame(fxVibId); fxVibId = 0; fxClean(); fxLabels(); }
+function fxVibStop() { if (!fxVibId) return; cancelAnimationFrame(fxVibId); fxVibId = 0; fxShake = false; fxClean(); fxLabels(); }
 function fxVibrate() {
   if (fxVibId) return fxVibStop();
   if (!view) return playSay("Load a scan first.");
@@ -3759,11 +3817,11 @@ function fxVibrate() {
     if (now - last > 90 / (Number($("plSpeed").value) || 2)) { last = now; fxNoise(); }
     fxVibId = requestAnimationFrame(step);
   };
-  fxVibId = requestAnimationFrame(step); fxLabels(); playSay("Vibrating. Press Stop to settle it down.");
+  fxShake = true; fxVibId = requestAnimationFrame(step); fxLabels(); playSay("Vibrating. Press Stop to settle it down.");
 }
 $("fxAmt").oninput = () => { $("fxAmtV").textContent = $("fxAmt").value; };
 $("fxNoise").onclick = () => { if (!view) return playSay("Load a scan first."); fxVibStop(); fxNoise(); playSay("Made some noise. Press it again for a new roll, or Restore the real scan."); };
-$("fxVib").onclick = fxVibrate; $("fxRestore").onclick = () => { fxVibStop(); fxOvStop(); fxRestore(); setGib(0, 0); playSay("The real scan is back."); };
+$("fxVib").onclick = fxVibrate; $("fxRestore").onclick = () => { fxVibStop(); fxOvStop(); fxRestore(); setGib(0, 0); setMetal(0); playSay("The real scan is back."); };
 
 // ----- bend: grab the curve and pull it (a smooth hill that follows the pointer) -----
 $("fxBend").onclick = () => { fxBendOn = !fxBendOn; fxLabels(); playSay(fxBendOn ? "Bend is on: grab the scan and drag it (Pull picks up and down, sideways, or any way). Ranges and zoom are paused until you turn it off." : "Bend is off."); };
@@ -4119,7 +4177,50 @@ function garble(text) {                          // the same words always come o
     return out;
   }).join("");
 }
-const realFill = ctx.fillText.bind(ctx); ctx.fillText = (t, ...a) => realFill(garble(t), ...a);   // the graph's own lettering
+const realFill = ctx.fillText.bind(ctx); ctx.fillText = (t, ...a) => metal ? metalText(garble(t), ...a) : realFill(garble(t), ...a);   // the graph's own lettering
+// ----- Death metal: the lettering as a band logo, a gothic letter stretched tall with thorns and roots growing off it -----
+const METAL = new Map(), METAL_FONT = '"Old English Text MT", "Engravers Old English", "Blackadder ITC", "Chiller", fantasy, serif';
+function metalText(t, x, y, maxW) {
+  t = String(t); if (!t.trim()) return;
+  const key = [t, ctx.font, String(ctx.fillStyle), ctx.textAlign, ctx.textBaseline, metal].join("|");
+  let m = METAL.get(key);
+  if (!m) {
+    if (METAL.size > 600) METAL.clear();
+    const fs = Number((ctx.font.match(/([\d.]+)px/) || [, 12])[1]), S = 3, f = fs * S, tall = 1 + .7 * metal;
+    const font = "bold " + f + "px " + METAL_FONT;
+    const c = document.createElement("canvas"), x0 = c.getContext("2d"); x0.font = font;
+    const w = x0.measureText(t).width, pad = Math.ceil(f * (.3 + 1.4 * metal)) + 4;
+    c.width = Math.ceil(w + pad * 2); c.height = Math.ceil(f * 1.3 * tall + pad * 2);
+    const g = c.getContext("2d", { willReadFrequently: true }), base = pad + f * tall;
+    g.font = font; g.fillStyle = ctx.fillStyle; g.strokeStyle = ctx.fillStyle;
+    g.save(); g.translate(0, base); g.scale(1, tall); g.fillText(t, pad, 0); g.restore();   // tall letters standing on the same baseline
+    let h = 9; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const im = g.getImageData(0, 0, c.width, c.height).data, W = c.width, edges = [];
+    const ink = (px, py) => px >= 0 && py >= 0 && px < W && py < c.height && im[(py * W + px) * 4 + 3] > 128;
+    for (let py = 1; py < c.height - 1; py += 2) for (let px = 1; px < W - 1; px += 2)
+      if (ink(px, py)) { const up = !ink(px, py - 2), dn = !ink(px, py + 2), lf = !ink(px - 2, py), rt = !ink(px + 2, py); if (up || dn || lf || rt) edges.push([px, py, up ? -1 : dn ? 1 : 0, lf ? -1 : rt ? 1 : 0]); }
+    const thorn = (px, py, ang, len, wid, depth) => {   // a tapering, slightly curved spike, sometimes forking like a root
+      const bend = (rnd() - .5) * .9, ex = px + Math.cos(ang) * len, ey = py + Math.sin(ang) * len, mx = px + Math.cos(ang + bend) * len * .55, my = py + Math.sin(ang + bend) * len * .55;
+      const nx = -Math.sin(ang) * wid, ny = Math.cos(ang) * wid;
+      g.beginPath(); g.moveTo(px + nx, py + ny); g.quadraticCurveTo(mx + nx * .4, my + ny * .4, ex, ey); g.quadraticCurveTo(mx - nx * .4, my - ny * .4, px - nx, py - ny); g.fill();
+      if (depth < 2 && rnd() < .35 + .3 * metal) { const k = .35 + rnd() * .35; thorn(px + (ex - px) * k, py + (ey - py) * k, ang + (rnd() < .5 ? -1 : 1) * (.5 + rnd() * .5), len * (.35 + rnd() * .3), wid * .55, depth + 1); }
+    };
+    const n = Math.min(edges.length, Math.round(t.length * (2 + 14 * metal * metal) + 3));
+    for (let j = 0; j < n; j++) {
+      const [px, py, vy, vx] = edges[Math.floor(rnd() * edges.length)];
+      const ang = vy ? (vy < 0 ? -Math.PI / 2 : Math.PI / 2) + (rnd() - .5) * 1.1 : (vx < 0 ? Math.PI : 0) + (rnd() - .5) * 1.4;
+      const len = f * (.25 + rnd() * (.4 + 1.1 * metal)) * (vy ? 1 : .6);
+      thorn(px, py, ang, len, Math.max(1.2, f * (.03 + .05 * rnd())), 0);
+    }
+    const al = ctx.textAlign, ax = pad + (al === "center" ? w / 2 : al === "right" || al === "end" ? w : 0);
+    const bl = ctx.textBaseline, ay = base - (bl === "middle" ? f * .35 * tall : bl === "top" || bl === "hanging" ? f * .8 * tall : bl === "bottom" ? -f * .2 : 0);
+    m = { c, ax: ax / S, ay: ay / S, w: w / S, S };
+    METAL.set(key, m);
+  }
+  const k = maxW && m.w > maxW ? maxW / m.w : 1, W = m.c.width / m.S, H = m.c.height / m.S;
+  ctx.drawImage(m.c, x - m.ax * k, y - m.ay, W * k, H);
+}
 const cleanLogo = $("printLogo").src; let logoBare = null, logoInk = "#7386ad";
 function cursedLogo() {                          // the logo with its blue lettering rubbed out and the mangled name written where it was
   if (!logoBare) {
@@ -4154,8 +4255,15 @@ for (const id of ["fxSlop", "fxZal"]) $(id).oninput = () => {
   playSay(slop || zal ? "Use the Keep it buttons to put it on paper." : "Real letters are back.");
 };
 
+function setMetal(v) { metal = v; $("fxMetal").value = Math.round(v * 100); if (v) fxOn = true; if (view) draw(); }
+$("fxMetal").oninput = () => {
+  if (!view) { setMetal(0); return playSay("Load a scan first."); }
+  setMetal(Number($("fxMetal").value) / 100);
+  playSay(metal ? "\u{1F918} Use the Keep it buttons to put it on paper." : "Real letters are back.");
+};
 function fxLeave() {
-  if (slop || zal) setGib(0, 0);                      // stop everything and put the real numbers back (leaving the tab, printing)
+  if (metal) setMetal(0);
+  if (slop || zal) setGib(0, 0);                     // stop everything and put the real numbers back (leaving the tab, printing)
   if (!fxOn) return;
   fxVibStop(); fxOvStop(); fxBendOn = false; fxLabels();
   if (fxBase.size) fxRestore();
