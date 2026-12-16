@@ -878,6 +878,12 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
         <button type="button" id="fxStamp" title="Paste a picture onto the graph (Ctrl+V), then draw the scan out of copies of it">▶ Picture curve</button>
         <label class="txt">Size <select id="fxStampSize" aria-label="How big each copy of the picture is"><option value="18">Small</option><option value="32" selected>Medium</option><option value="56">Large</option></select></label>
         <span class="hint">Paste a picture first (Ctrl+V).</span></div>
+      <div class="bar"><b>AI gibberish</b>
+        <label class="txt">Slop <input type="range" id="fxSlop" min="0" max="100" value="0" aria-label="Slop: how much the lettering turns into AI gibberish"> <span id="fxSlopV">Normal</span></label>
+        <span class="hint">Your numbers are not changed, only how they are lettered.</span></div>
+      <div class="bar"><b>Zalgo</b>
+        <label class="txt">Normal <input type="range" id="fxZal" min="0" max="100" value="0" aria-label="Zalgo: from normal to cursed text"> Cursed</label>
+        <span class="hint">Use Keep it below to print either one.</span></div>
       <div class="bar"><b>Screensavers</b>
         <button type="button" id="fxMyst" title="Two bouncing outlines leave colour trails over your scan">▶ Mystify</button>
         <button type="button" id="fxStars" title="Fly through the stars, then they settle into your scan">▶ Starfield</button></div>
@@ -3448,6 +3454,7 @@ function preparePrint() {                        // fill in the print-only parts
     sw.style.cssText = "width:14px;height:4px;display:inline-block;background:" + sr.color;
     sp.append(sw, keyText[i]); lg.append(sp);
   });
+  garblePage();
 }
 const RPT = [["inst", "Test Instrument"], ["op", "Test Technician"], ["cust", "Customer Name"], ["am", "Job Number"], ["pn", "Part Number"], ["sn", "Serial Number"], ["lot", "Lot Number"]];
 const rpt = { stamp: true, style: "auto" }; try { rpt.stamp = localStorage.getItem("plotStamp") !== "0"; rpt.style = localStorage.getItem("plotRptStyle") || "auto"; } catch (e) {}
@@ -3484,7 +3491,7 @@ $("rptGo").onclick = () => {
     addEventListener("afterprint", () => { document.title = t0; }, { once: true });
     say("In the print window, set Destination (or Printer) to \"Save as PDF\" or \"Microsoft Print to PDF\", then click Save.");
   }
-  $("printImg").decode().catch(() => {}).then(() => window.print());
+  Promise.all([$("printImg").decode(), $("printLogo").decode()]).catch(() => {}).then(() => window.print());
 };
 for (const id of ["tempC", "aoi", "pol"]) for (const ev of ["input", "change"]) $(id).addEventListener(ev, () => {   // outline a changed condition on screen right away
   const v = $(id).value.trim(), def = { tempC: "22", aoi: "0", pol: "Random" }[id];
@@ -3647,6 +3654,7 @@ const playSay = t => $("playMsg").textContent = t;
 // ---------- 9d. PLAY TAB: just-for-fun effects (noise, vibrate, bend, falling cards, equalizer) ----------
 // The real numbers are copied the first time an effect touches them (fxBase). Restore, leaving the Play tab, and printing all put them back. Export is unaffected: it uses the original file text.
 var fxOn;                                        // set once any effect has been used (var, so the tab code above can ask before this block has run)
+var slop = 0, zal = 0;                           // Play tab lettering, 0 to 1: AI gibberish and Zalgo. Only the drawn words are changed, never the data
 var fxPrintKeep = false;                         // true while a report is printed from the Play tab's Keep it buttons: the bent scan goes on the paper
 const fxBase = new Map(), fxShape = new Map();   // column -> the real numbers; column -> the numbers without noise (real numbers plus any bending)
 const fxCols = () => { const A = active(), L = [...document.querySelectorAll("#series label")].filter(l => l.firstChild.checked); return A.map((s, i) => ({ s, c: L[i]._s.c })); };
@@ -3694,7 +3702,7 @@ function fxVibrate() {
 }
 $("fxAmt").oninput = () => { $("fxAmtV").textContent = $("fxAmt").value; };
 $("fxNoise").onclick = () => { if (!view) return playSay("Load a scan first."); fxVibStop(); fxNoise(); playSay("Made some noise. Press it again for a new roll, or Restore the real scan."); };
-$("fxVib").onclick = fxVibrate; $("fxRestore").onclick = () => { fxVibStop(); fxOvStop(); fxRestore(); playSay("The real scan is back."); };
+$("fxVib").onclick = fxVibrate; $("fxRestore").onclick = () => { fxVibStop(); fxOvStop(); fxRestore(); setGib(0, 0); playSay("The real scan is back."); };
 
 // ----- bend: grab the curve and pull it (a smooth hill that follows the pointer) -----
 $("fxBend").onclick = () => { fxBendOn = !fxBendOn; fxLabels(); playSay(fxBendOn ? "Bend is on: grab the scan and drag it (Pull picks up and down, sideways, or any way). Ranges and zoom are paused until you turn it off." : "Bend is off."); };
@@ -4032,7 +4040,61 @@ const fxReport = btn => {                        // the usual report window, but
 $("fxPdf").onclick = () => fxReport("pdfbtn"); $("fxPrint").onclick = () => fxReport("printbtn");
 addEventListener("afterprint", () => { fxPrintKeep = false; });
 $("rptCancel").addEventListener("click", () => { fxPrintKeep = false; });
-function fxLeave() {                             // stop everything and put the real numbers back (leaving the tab, printing)
+// ----- AI gibberish: lettering like the old AI picture generators made, on the graph and carried onto the report -----
+const GIB = { a: "ɑαäâ", b: "ɓƅ", c: "ϲƈ", d: "ɗđ", e: "ɘєë", f: "ƒ", g: "ɠǥ", h: "ɦһ", i: "ɩïıl", k: "ƙκ", l: "ɭǀI", m: "ɱrn", n: "ɳиŋ", o: "ơøöɵ", p: "ρƥ", r: "ɼɾ", s: "ƨʂ", t: "ƫʇ", u: "ʋμü", v: "ʌν", w: "ɯvv", x: "χ", y: "ʏγ",
+  A: "ΛĀ4", B: "ßɃ", C: "ϾƇ", D: "ĐƊ", E: "ƐΞ", F: "Ƒ", I: "Ɨǀ", L: "Ⱡ", N: "ИƝ", O: "ØΘ0", P: "ƤÞ", R: "ЯƦ", S: "Ƨ5", T: "Ŧ7", W: "ШΨ", 0: "OØ", 1: "lǀ", 2: "Zƻ", 3: "ƷЗ", 4: "Ч", 5: "SƼ", 6: "б", 7: "⁊", 8: "Bȣ", 9: "ƍ" };
+const marks = (...runs) => runs.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => String.fromCharCode(a + i)));   // Zalgo is ordinary letters with piles of accent marks stacked on them
+const ZUP = marks([0x300, 0x315], [0x33d, 0x344], [0x363, 0x36f]), ZDOWN = marks([0x316, 0x333], [0x339, 0x33c], [0x353, 0x356]), ZMID = marks([0x334, 0x338]);
+function garble(text) {                          // the same words always come out the same way at the same setting, so nothing flickers on redraw
+  if (!slop && !zal) return text;
+  let h = 7; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  let z = h ^ 0x5f356495;                        // Zalgo rolls its own dice, so moving one slider doesn't reshuffle the other
+  const roll = () => (h = (h * 1103515245 + 12345) >>> 0) / 4294967296, zroll = () => (z = (Math.imul(z, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const pick = (set, r) => set[Math.floor(r * set.length)];
+  return [...String(text)].map(ch => {
+    const g = GIB[ch], r = roll(), r2 = roll(); let out = ch;
+    if (g && r < slop * .75) out = pick([...g], r2); else if (g && r > 1 - slop * slop * .15) out = ch + ch;
+    if (zal && ch !== " ") for (const [set, most] of [[ZUP, 14], [ZDOWN, 14], [ZMID, 2]]) for (let k = Math.floor(zroll() * (most * zal * zal + zal)); k > 0; k--) out += pick(set, zroll());
+    return out;
+  }).join("");
+}
+const realFill = ctx.fillText.bind(ctx); ctx.fillText = (t, ...a) => realFill(garble(t), ...a);   // the graph's own lettering
+const cleanLogo = $("printLogo").src; let logoBare = null, logoInk = "#7386ad";
+function cursedLogo() {                          // the logo with its blue lettering rubbed out and the mangled name written where it was
+  if (!logoBare) {
+    const im = $("printLogo"); if (!im.complete || !im.naturalWidth) return cleanLogo;
+    const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0);
+    const px = x.getImageData(0, 0, c.width, c.height), d = px.data; let found = false;
+    for (let k = 0; k < d.length; k += 4) if (d[k + 3] && d[k + 2] > d[k + 1]) { if (!found && d[k + 3] === 255) { logoInk = `rgb(${d[k]},${d[k + 1]},${d[k + 2]})`; found = true; } d[k + 3] = 0; }
+    x.putImageData(px, 0, 0); logoBare = c;
+  }
+  const c = document.createElement("canvas"); c.width = logoBare.width; c.height = logoBare.height;
+  const x = c.getContext("2d"); x.drawImage(logoBare, 0, 0); x.fillStyle = logoInk; x.font = "300px system-ui, sans-serif"; x.fillText(garble("Andover Corporation"), 270, 830, 3550);
+  return c.toDataURL("image/png");
+}
+function setGib(s, z) {
+  slop = s; zal = z; $("fxSlop").value = Math.round(s * 100); $("fxZal").value = Math.round(z * 100);
+  $("fxSlopV").textContent = !s ? "Normal" : s === 1 ? "Extreme" : Math.round(s * 100) + " %";
+  if (s || z) fxOn = true; else $("printLogo").src = cleanLogo;
+  if (view) draw();
+}
+function garblePage() {                          // the report's words: everything except the graph picture, which is already done
+  $("printLogo").src = slop || zal ? cursedLogo() : cleanLogo;
+  if (!slop && !zal) return;
+  for (const id of ["printFields", "printData", "printTables", "printLegend", "printStamp"]) {
+    const walk = document.createTreeWalker($(id), NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) walk.currentNode.nodeValue = garble(walk.currentNode.nodeValue);
+  }
+}
+for (const id of ["fxSlop", "fxZal"]) $(id).oninput = () => {
+  if (!view) { setGib(0, 0); return playSay("Load a scan first."); }
+  setGib(Number($("fxSlop").value) / 100, Number($("fxZal").value) / 100);
+  playSay(slop || zal ? "Use the Keep it buttons to put it on paper." : "Real letters are back.");
+};
+
+function fxLeave() {
+  if (slop || zal) setGib(0, 0);                      // stop everything and put the real numbers back (leaving the tab, printing)
   if (!fxOn) return;
   fxVibStop(); fxOvStop(); fxBendOn = false; fxLabels();
   if (fxBase.size) fxRestore();
