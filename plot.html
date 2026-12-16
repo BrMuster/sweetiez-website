@@ -16,6 +16,11 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   main { max-width: 1500px; margin: 0 auto; display: grid; gap: 1rem; }
   .home { color: var(--muted); text-decoration: none; transition: color .15s; } .home:hover { color: #fff; }
   h1 { font-weight: 500; font-size: 1.8rem; color: #fff; }
+  .logoBall { position: absolute; border-radius: 50%; pointer-events: none; }
+  #logoLink { position: relative; display: flex; max-width: 100%; border-radius: 6px; transition: transform .35s cubic-bezier(.2,.8,.2,1), filter .35s ease; }   /* the logo lifts a little under the pointer and settles when clicked */
+  #logoLink:hover, #logoLink:focus-visible { transform: translateY(-2px) scale(1.015); filter: drop-shadow(0 6px 8px #0000003d) brightness(1.04); }
+  #logoLink:active { transform: translateY(0) scale(.99); filter: drop-shadow(0 1px 2px #0000003d); transition-duration: .08s; }
+  @media (prefers-reduced-motion: reduce) { #logoLink, #logoLink:hover, #logoLink:active { transition: none; transform: none; } }
   .pagehead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; } #pageLogo { max-width: 100%; object-fit: contain; object-position: left; } #pageLogo { height: 5.2rem; width: auto; } .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .sub, .hint { color: var(--muted); }
   .drop { display: grid; gap: .5rem; place-items: center; padding: 2rem 1rem; text-align: center; cursor: pointer;
@@ -48,7 +53,10 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .fdlist { display: grid; gap: .1rem; max-height: 18rem; overflow-y: auto; }
   .fdlist label { display: flex; gap: .6rem; align-items: center; padding: .15rem 0; cursor: pointer; }
   .fdlist .fdinfo { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  body.signal .tab:not([data-tab=data], [data-tab=modify], [data-tab=ocr]), body.signal #modcol > :not(.dispbox), body.signal :is(.filtsec, .tipcol, #sideCol, #notesBox, #notesBox + .hint, .finder, .meas), body.signal .controls:has(#spec) { display: none !important; }   /* a signal file is just a line to zoom around in: no wavelengths, ranges, specs or reports */
+  body.signal .tab:not([data-tab=data], [data-tab=modify], [data-tab=export], [data-tab=ocr]), body.signal #modcol > :not(.dispbox), body.signal :is(.filtsec, .tipcol, #sideCol, #notesBox, #notesBox + .hint, .finder, .meas), body.signal .controls:has(#spec) { display: none !important; }   /* a signal file is just a line to zoom around in: no wavelengths, ranges, specs or reports */
+  @media print { body.signal.signal #sideCol { display: flex !important; } }   /* a signal report still has its ID and Notes boxes */
+  body.signal :is(label:has(> #rptStyle), #rptCustom, #rptFields) { display: none !important; }   /* no filter types or filter I.D. to fill in for a signal file */
+  @media print { body.signal.signal #app[data-rpt=wide] #sideCol { order: 1; } }   /* its notes go under the graph */
   .signalonly { display: none; } body.signal .signalonly { display: block; } body.signal .plotrow { grid-template-columns: 1fr; }
   .ic { display: inline-block; width: 16px; height: 16px; margin-right: .45rem; vertical-align: -3px; flex: none; } .ic svg { display: block; width: 16px; height: 16px; overflow: visible; }   /* the small Windows-style pictures on tabs and buttons */
   .tab .ic { margin-right: .35rem; }
@@ -82,6 +90,8 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     #printFields .pfr.grp { row-gap: .5mm; } #printFields .pfr.grp > .l { flex: 0 0 100%; margin-bottom: 1.4mm; }   /* the group heading (Tx. Coordinates...) gets its own line with a little space under it */ #printFields .sub .l { color: #444; } #printFields .sub .v { white-space: nowrap; }
     #printFields :is(.fdtop, .fdsides) { flex: 1 1 0; align-content: center; align-items: center; padding: 0 2mm; line-height: 1.2; border-top: 1px solid #ddd; } #printFields h4 + :is(.fdtop, .fdsides) { border-top: 0; } #printFields .fdtop .l { display: block; } #printFields .fdtop .v { display: block; text-align: left; white-space: nowrap; }
     #printFields .pbox.tight { flex: none; } #printFields .pbox.tight .pfr { flex: none; padding-top: 1.1mm; padding-bottom: 1.1mm; } #printFields .pbox.tight .pfr.grp > .l { margin-bottom: .8mm; }   /* range numbers and conditions: only as tall as their lines */
+    #printFields .pnotes > div { padding: 1.1mm 2mm; font-size: 10.5px; line-height: 1.25; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #app[data-rpt=wide] #printFields .pnotes { margin-top: 1.5mm; } #app[data-rpt=wide] #printFields .pnotes > div { grid-column: 1 / -1; }
     #printFields .pfr.pair { justify-content: space-between; } #printFields .pfr.pair .l { margin-right: 1.5mm; }
     #printFields .v.odd { color: #000; font-weight: 700; background: #ffe14d; padding: 0 3px; }   /* a changed condition stands out */
     #printStamp { display: block; color: #222; font-size: 11px; text-align: right; } #printStamp:empty { display: none; } #printHead { position: relative; } #printHead #printStamp { position: absolute; top: 0; right: 0; text-align: right; font-size: 10px; }
@@ -162,6 +172,14 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .sw { width: 12px; height: 12px; border-radius: 2px; }
   .note { white-space: pre-line; color: var(--text); }
   #tempC.odd, #aoi.odd, #pol.odd { border-color: #ffe14d; box-shadow: 0 0 0 1px #ffe14d; }   /* a changed condition is outlined on screen too */
+  /* sliding tab highlight, drawn over whichever theme is on */
+  .tabs { position: relative; }
+  .glide { position: absolute; z-index: 1; pointer-events: none; box-sizing: border-box; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--accent) 16%, transparent); border-bottom: 3px solid var(--accent); }
+  .glide.right { transition: right .18s ease-out, left .28s ease-in-out .08s, top .25s; }
+  .glide.left { transition: left .18s ease-out, right .28s ease-in-out .08s, top .25s; }
+  html:root .tabs .tab.on, html:root .tabs .tab.on:hover:not(:disabled) { border-bottom-color: transparent; }
+  @media (prefers-reduced-motion: reduce) { .glide.right, .glide.left { transition: none; } }
+  .plotrow.modon #liveData { display: none; }   /* the Modify tab keeps only Change, Shift and Smooth beside the graph */
   .modcol { display: grid; gap: .6rem; align-content: start; }
   .modstack { display: grid; gap: .6rem; }   /* shift row above smooth row, each on one line, under the graph */
   #modfile { max-width: 10.5rem; }
@@ -256,7 +274,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .specrow button:hover, :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .anrow button.del:hover { background: linear-gradient(#ffd6d6, #f2a8a8); border-color: #b00000; }
     :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .tabs { gap: 2px; border-bottom: 1px solid #6b6b6b; }
     :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .tab { padding: .35rem 1rem; background: linear-gradient(#ececec, #c6c6c6); border: 1px solid #6b6b6b; border-bottom: 0; border-radius: 4px 4px 0 0; color: #333; box-shadow: inset 1px 1px #fff; margin-bottom: -1px; }
-    :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .tab.on, :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .tab.on:hover:not(:disabled) { color: #000; font-weight: 700; background: var(--panel); border-bottom: 1px solid var(--panel); position: relative; top: -2px; padding-bottom: calc(.35rem + 2px); }
+    :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .tab.on, :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .tab.on:hover:not(:disabled) { color: #000; font-weight: 700; background: var(--panel); border-bottom: 1px solid var(--panel); position: relative; margin-top: -2px; }
     :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) canvas { background: #cfcfcf; border: 1px solid #6b6b6b; border-radius: 2px; box-shadow: var(--sunken); }
     :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .drop { border: 2px dashed #7a7a7a; border-radius: 3px; background: #ececec; }
     :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .drop:hover, :is([data-theme=light],[data-theme=win95],[data-theme=filmwiz],[data-theme=mac]) .drop.over { border-color: var(--accent); background: #fff; }
@@ -372,7 +390,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     :root[data-theme=mac] .pagehead { padding: .6rem 1rem; background: linear-gradient(#f9f9f9, #e4e4e6); border: 1px solid #c9c9ce; border-radius: 10px; box-shadow: 0 1px 3px #0000001a; }
     :root[data-theme=mac] .pagehead::before { content: ""; order: -1; flex: none; width: 54px; height: 12px;
       background: radial-gradient(circle at 6px 6px, #ff5f57 5.5px, transparent 6px), radial-gradient(circle at 26px 6px, #febc2e 5.5px, transparent 6px), radial-gradient(circle at 46px 6px, #28c840 5.5px, transparent 6px); }
-    :root[data-theme=mac] #pageLogo { margin-right: auto; }
+    :root[data-theme=mac] #logoLink { margin-right: auto; }
     :root[data-theme=mac] .home { color: #007aff; } :root[data-theme=mac] .home:hover { color: #0a58b8; text-decoration: none; }
     :root[data-theme=mac] button { background: #fff; border: 1px solid #d1d1d6; border-radius: 6px; box-shadow: 0 1px 1px #0000001a; }
     :root[data-theme=mac] button:hover:not(:disabled) { background: #f5f5f7; border-color: #c7c7cc; }
@@ -387,7 +405,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     :root[data-theme=mac] .modcard { background: #fafafc; border: 1px solid #e0e0e5; border-radius: 8px; box-shadow: none; }
     :root[data-theme=mac] .tabs { border-bottom: 1px solid #e0e0e5; gap: .3rem; }
     :root[data-theme=mac] .tab { background: transparent; border: 0; box-shadow: none; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; color: #6e6e73; top: 0; margin-bottom: 0; }
-    :root[data-theme=mac] .tab.on, :root[data-theme=mac] .tab.on:hover:not(:disabled) { color: #007aff; background: #007aff14; border-bottom: 3px solid #007aff; top: 0; padding-bottom: .35rem; font-weight: 600; }
+    :root[data-theme=mac] .tab.on, :root[data-theme=mac] .tab.on:hover:not(:disabled) { color: #007aff; background: #007aff14; border-bottom: 3px solid #007aff; margin-top: 0; padding-bottom: .35rem; font-weight: 600; }
     :root[data-theme=mac] canvas { background: #fff; border: 1px solid #e0e0e5; border-radius: 8px; box-shadow: none; }
     :root[data-theme=mac] .tbl { background: #fff; border: 1px solid #e0e0e5; border-radius: 8px; box-shadow: none; }
     :root[data-theme=mac] th { background: #f5f5f7; color: #6e6e73; font-weight: 600; border-bottom: 1px solid #e0e0e5; }
@@ -485,7 +503,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
 </head>
 <body>
 <main>
-  <div class="pagehead"><img id="pageLogo" alt="Andover Corporation"><h1 class="srOnly">Plot a CSV</h1><span class="headr"><button type="button" id="tourBtn" title="A short demo that plays by itself: open scans, measure, shift, smooth and print">▶ Watch the demo</button><div class="settings"><button id="setBtn" type="button" aria-expanded="false" aria-controls="setBox">Settings</button><div id="setBox" class="setbox" role="dialog" aria-label="Settings" hidden><fieldset><legend>Theme</legend><label><input type="radio" name="theme" value="light"> Light</label><label><input type="radio" name="theme" value="dark"> Dark</label><label><input type="radio" name="theme" value="classic"> Classic</label><label><input type="radio" name="theme" value="win95"> Windows 95</label><label class="inSuite"><input type="radio" name="theme" value="filmwiz"> Film Wizard</label><label><input type="radio" name="theme" value="mac"> Mac</label><label><input type="radio" name="theme" value="retro"> Retro</label>
+  <div class="pagehead"><a id="logoLink" href="https://andovercorp.com" target="_blank" rel="noopener" title="Open andovercorp.com in a new tab"><img id="pageLogo" alt="Andover Corporation"></a><h1 class="srOnly">Plot a CSV</h1><span class="headr"><button type="button" id="tourBtn" title="A short demo that plays by itself: open scans, measure, shift, smooth and print">▶ Watch the demo</button><div class="settings"><button id="setBtn" type="button" aria-expanded="false" aria-controls="setBox">Settings</button><div id="setBox" class="setbox" role="dialog" aria-label="Settings" hidden><fieldset><legend>Theme</legend><label><input type="radio" name="theme" value="light"> Light</label><label><input type="radio" name="theme" value="dark"> Dark</label><label><input type="radio" name="theme" value="classic"> Classic</label><label><input type="radio" name="theme" value="win95"> Windows 95</label><label class="inSuite"><input type="radio" name="theme" value="filmwiz"> Film Wizard</label><label><input type="radio" name="theme" value="mac"> Mac</label><label><input type="radio" name="theme" value="retro"> Retro</label>
         <label><input type="radio" name="theme" value="xmas"> Christmas</label>
         <label><input type="radio" name="theme" value="hanukkah"> Hanukkah</label></fieldset><fieldset><legend>Graph background</legend><label><input type="radio" name="gbg" value="gray"> Light gray</label><label><input type="radio" name="gbg" value="white"> White</label><label><input type="radio" name="gbg" value="black"> Black</label><label><input type="radio" name="gbg" value="paper"> Graph paper</label><label><input type="radio" name="gbg" value="engpad"> Engineering pad</label><label><input type="radio" name="gbg" value="blueprint"> Blueprint</label><label><input type="radio" name="gbg" value="scope"> Oscilloscope</label><label><input type="radio" name="gbg" value="theme"> Match the theme</label></fieldset><fieldset><legend>Graph hover</legend><label><input type="checkbox" id="hoverFlag"> Show the data flag on the graph (press F)</label></fieldset></div></div><a class="home" href="index.html">← Home</a></span></div>
 
@@ -856,6 +874,10 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
         <button type="button" id="fxDefrag" title="A scattered disk map gets defragmented: the blocks stack up into the shape of the scan, like the old Windows 95 Disk Defragmenter">▶ Defrag</button>
         <button type="button" id="fxDoom" title="Yes, it can run Doom, with sound and mouse. Click the picture to grab the mouse; arrow keys move, Ctrl fires, Space opens doors, Shift runs">▶ Doom</button>
         <button type="button" id="fxRestore" title="Put the real scan back">Restore the real scan</button></div>
+      <div class="bar"><b>Picture curve</b>
+        <button type="button" id="fxStamp" title="Paste a picture onto the graph (Ctrl+V), then draw the scan out of copies of it">▶ Picture curve</button>
+        <label class="txt">Size <select id="fxStampSize" aria-label="How big each copy of the picture is"><option value="18">Small</option><option value="32" selected>Medium</option><option value="56">Large</option></select></label>
+        <span class="hint">Paste a picture first (Ctrl+V).</span></div>
       <div class="bar"><b>Screensavers</b>
         <button type="button" id="fxMyst" title="Two bouncing outlines leave colour trails over your scan">▶ Mystify</button>
         <button type="button" id="fxStars" title="Fly through the stars, then they settle into your scan">▶ Starfield</button></div>
@@ -897,6 +919,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       <div id="rptCustom" class="rptck" hidden><b>Numbers to print</b><span class="hint">Tick only what you want beside the graph. None ticked: the graph gets the whole width.</span><div id="rptCkList"></div></div>
       <div style="display:grid;gap:.15rem"><label>Title <input type="text" id="rptTitle" maxlength="80"></label><span class="hint" style="font-size:.8rem;margin-left:9rem">(leave blank if n/a)</span></div>
       <div id="rptFields" style="display:grid;gap:.5rem"></div>
+      <div style="display:grid;gap:.15rem"><label for="notes">Notes (leave blank if n/a)</label><textarea id="notes" rows="2" maxlength="240"></textarea></div>
       <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="rptStamp"> Show the date and time printed, at the top right</label>
       <div class="bar"><button type="button" id="rptCancel">Cancel</button><button type="button" id="rptGo">Print</button></div>
     </div>
@@ -1123,7 +1146,7 @@ function parseCSV(text) {                       // handles quotes like "a, b" an
 
 let signalMode = false;                          // true when the graph holds one-column signal files instead of spectral scans
 const isSignal = ds => ds.cols.length === 1 && ds.cols[0].kind === "num";
-function setSignal(on) { signalMode = on; XLAB = on ? "Reading" : "Wavelength"; XUNIT = on ? "" : "nm"; document.body.classList.toggle("signal", on); renderSpecs(); }
+function setSignal(on) { signalMode = on; XLAB = on ? "Time" : "Wavelength"; XUNIT = on ? "" : "nm"; document.body.classList.toggle("signal", on); renderSpecs(); }
 let files = [], uid = 0, scanNo = 0;                         // files[0] is the main scan, any others are overlays
 const shortName = s => s.replace(/\.[^.]*$/, "");
 const abbr = () => $("kR").checked ? "Rx" : "Tx";                 // series are called Tx or Rx to match the Scan type
@@ -1492,6 +1515,7 @@ function specTable(S) {
     if (r) { const res = tr.lastChild; res.className = r.pass ? "pass" : "fail"; }
   }));
 }
+let picsAway = false;                            // Picture curve hides the pasted picture while it builds the scan out of it
 let pics = [], picHov = -1;                      // pictures pasted onto the graph: { img, fx, fy, fw, fh, ar, op }, the box they sit in, as fractions of the plot area so they print in the same spot
 const picRect = p => {                           // where the picture sits on the graph
   if (p.cal && view) {                           // lined up with the axes: its corners are pinned to graph values, so it follows zoom and prints in the right place
@@ -1579,7 +1603,7 @@ const picAt = e => {                             // which picture (and which par
     if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) return { i, part: "body" }; }
   return null;
 };
-function dragPic(e, h) {                         // drag the picture to move it, or its bottom-right corner to resize it (it keeps its shape)
+function dragPic(e, h) {                         // drag the picture to move it, or its bottom-right corner to resize it (it keeps its shape; with Shift held it stretches freely)
   cv.setPointerCapture(e.pointerId); drag = true; hov = null;
   const p = pics[h.i], r0 = picRect(p), sx = e.clientX, sy = e.clientY;
   if (p.cal && h.part === "body") {              // a lined-up picture moves in graph units, so a small nudge keeps it lined up
@@ -1593,7 +1617,9 @@ function dragPic(e, h) {                         // drag the picture to move it,
   p.fx = Math.min(Math.max(0, p.fx), .97); p.fy = Math.min(Math.max(0, p.fy), .97); p.fw = Math.min(p.fw, 1 - p.fx); p.fh = p.fw * G.pw * p.ar / G.ph;   // a picture that was hanging off the graph comes back inside it
   const f0 = { ...p };
   const move = ev => { const dx = (ev.clientX - sx) / G.pw, dy = (ev.clientY - sy) / G.ph;
-    if (h.part === "grip") p.fw = Math.max(.03, Math.min(f0.fw + dx, 1 - p.fx, (1 - p.fy) * G.ph / (G.pw * p.ar))), p.fh = p.fw * G.pw * p.ar / G.ph;   // grows no further than the edge of the graph
+    if (h.part === "grip" && ev.shiftKey) {       // stretch: width and height follow the pointer on their own, and that becomes the picture's shape
+      p.fw = Math.max(.03, Math.min(f0.fw + dx, 1 - p.fx)); p.fh = Math.max(.03, Math.min(f0.fh + dy, 1 - p.fy)); p.ar = p.fh * G.ph / (p.fw * G.pw); }
+    else if (h.part === "grip") p.fw = Math.max(.03, Math.min(f0.fw + dx, 1 - p.fx, (1 - p.fy) * G.ph / (G.pw * p.ar))), p.fh = p.fw * G.pw * p.ar / G.ph;   // grows no further than the edge of the graph
     else { p.fx = Math.min(Math.max(0, f0.fx + dx), 1 - p.fw); p.fy = Math.min(Math.max(0, f0.fy + dy), Math.max(0, 1 - p.fh)); }   // stays inside the graph, so its X and corner are always reachable
     redraw(); };
   const up = () => { cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up); cv.removeEventListener("pointercancel", up); drag = false; redraw(true); };
@@ -1603,7 +1629,7 @@ function pastePic(blob) {                        // a screenshot from the clipbo
   if (!view) return say("Load a scan first, then paste the picture onto its graph.");
   const raw = new Image();
   raw.onload = () => { const img = cleanPic(raw), ar = raw.naturalHeight / raw.naturalWidth; let fw = Math.min(.45, raw.naturalWidth / G.pw); if (fw * G.pw * ar > G.ph * .6) fw = G.ph * .6 / (G.pw * ar);
-    pics.push({ img, fx: .03, fy: .03, fw, fh: fw * G.pw * ar / G.ph, ar }); draw(); say("Picture pasted. Drag it to move it, drag its bottom-right corner to resize it, and click its X to remove it. A picture of a graph? Click Line up on it to pin it to your axes."); };
+    pics.push({ img, fx: .03, fy: .03, fw, fh: fw * G.pw * ar / G.ph, ar }); draw(); say("Picture pasted. Drag it to move it, drag its bottom-right corner to resize it (hold Shift to stretch it), and click its X to remove it. A picture of a graph? Click Line up on it to pin it to your axes."); };
   raw.onerror = () => say("That picture couldn't be read."); raw.src = URL.createObjectURL(blob);
 }
 function cleanPic(im) {                          // ready a screenshot for paper: a white background with no blue/grey cast, and crisp edges when it is printed bigger than it was taken
@@ -1870,7 +1896,7 @@ function render() {
     ctx.beginPath(); ctx.moveTo(px(l.x1), py(l.y1)); ctx.lineTo(px(l.x2), py(l.y2)); ctx.stroke(); ctx.restore(); };
   const rmode = light ? $("prshade").value : "shade";                   // the printed report can shade, outline, or skip the ranges
   if (rmode === "shade") ranges.forEach((r, k) => { if (r && shown[k]) { ctx.fillStyle = RC[k] + "2e"; ctx.fillRect(px(r.a), T, px(r.b) - px(r.a), ph); } });   // range shading goes under pasted pictures, so they keep their true colours
-  pics.forEach((p, i) => { const r0 = picRect(p);
+  if (!picsAway) pics.forEach((p, i) => { const r0 = picRect(p);
     ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.globalAlpha = p.op ?? 1; ctx.drawImage(p.cal ? picClear(p) : p.img, r0.x, r0.y, r0.w, r0.h); ctx.globalAlpha = 1;   // a lined-up graph loses its white background, so only its curve sits on yours   // smooth, sharp scaling for the bigger printed picture
     const r = picBox(p);                                              // the handles go on the part that is inside the graph
     if (!light && picCal && picCal.i === i) for (const [k, q] of picCal.pts.entries()) {   // lining up: a cross on each spot clicked so far
@@ -2796,7 +2822,23 @@ $("fAr").addEventListener("change", () => { if ($("fAr").checked) { $("kR").chec
 
 // ---------- 6a. TABS ----------
 const TABS = [...document.querySelectorAll(".tab")];
+const glide = document.createElement("span");   // the highlight that slides to the picked tab
+glide.className = "glide"; glide.setAttribute("aria-hidden", "true");
+const tabRow = TABS[0].parentElement; tabRow.prepend(glide);
+let glideX = 0;
+function moveGlide(slide) {
+  const b = TABS.find(t => t.classList.contains("on"));
+  glide.hidden = !b || b.dataset.tab === "play"; if (glide.hidden) return;   // the Play tab stays invisible
+  const x = b.offsetLeft;
+  glide.className = "glide" + (slide ? (x > glideX ? " right" : " left") : "");   // the front edge leads, the back one follows
+  glide.style.left = x + "px"; glide.style.right = (tabRow.clientWidth - x - b.offsetWidth) + "px";
+  glide.style.top = b.offsetTop + "px"; glide.style.height = b.offsetHeight + "px";
+  glideX = x;
+}
+const glideSize = new ResizeObserver(() => { if (glide.getAnimations().length === 0) moveGlide(false); });
+[tabRow, ...TABS].forEach(el => glideSize.observe(el));   // themes, fonts and window size all move the tabs
 function showTab(id, remember = true) {
+  const slide = TABS.some(b => b.classList.contains("on") && b.dataset.tab !== id);
   if (id !== "play") fxLeave();                  // the Play tab's effects stop, and the real numbers come back, when you leave it
   dTab = id; if (id !== "draw") { closeText(true); dsel = dHov = null; }   // leaving Draw: finish any text being typed
   TABS.forEach(b => { const on = b.dataset.tab === id; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
@@ -2805,6 +2847,7 @@ function showTab(id, remember = true) {
   draw();
   $("xlim").style.visibility = $("ylim").style.visibility = id === "modify" ? "" : "hidden";   // X and Y min / max only show on the Modify tab
   $("notesBox").style.display = $("notesBox").nextElementSibling.style.display = id === "data" ? "" : "none";   // Conditions (and the tip under them) only on the Data tab (their space stays reserved so nothing shifts)
+  moveGlide(slide);
   if (remember) try { localStorage.setItem("plotTab", id); } catch (e) {}
 }
 let landing = true;                              // true until you pick a tab yourself: the page opens on Data, then moves to your usual tab once a file is loaded
@@ -3192,11 +3235,11 @@ $("csv").onclick = () => {                       // every column, only the rows 
   const r = ranges[cur] || view, esc = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   const lines = [cols.map(c => esc(c.name)).join(",")];
   const sh = shiftedDs(files[0]), XS = sh ? sh.X : X, edited = sh || files[0].smooths.length;
-  const PY = new Map(cols.filter(c => edited && c.kind === "num" && c !== cols[0]).map(c => [c, processedY(c, sh, XS, files[0].smooths)]));   // shifted and smoothed columns, as shown
+  const PY = new Map(cols.filter(c => edited && c.kind === "num" && (signalMode || c !== cols[0])).map(c => [c, processedY(c, sh, XS, files[0].smooths)]));   // shifted and smoothed columns, as shown
   const bent = cols.some(c => fxBase.has(c));     // the Play tab has bent or shaken the scan: those numbers are saved as shown too
   const cell = (c, i, k) => {                    // edited numbers are saved as shown; untouched cells keep their original text
     if (c.kind !== "num" || (!edited && !bent)) return c.raw[i];
-    if (c === cols[0]) return edited && XS[k] !== X[i] ? String(XS[k]) : c.raw[i];
+    if (!signalMode && c === cols[0]) return edited && XS[k] !== X[i] ? String(XS[k]) : c.raw[i];
     const fb = fxBase.get(c), y = edited ? PY.get(c)[k] : c.v[i]; return y !== (fb ? fb[i] : c.v[i]) ? String(rnd(y)) : c.raw[i];
   };
   for (let k = 0; k < n; k++) { const i = sh && sh.ord ? sh.ord[k] : k; if (XS[k] >= r.a && XS[k] <= r.b) lines.push(cols.map(c => esc(cell(c, i, k))).join(",")); }
@@ -3206,6 +3249,53 @@ $("csv").onclick = () => {                       // every column, only the rows 
 
 // ---------- 8. PRINTING ----------
 $("pageLogo").src = $("printLogo").src;            // the same logo at the top of the page, so it is only stored once
+
+// ----- on mouseover the green ball takes a lap of the swoop -----
+// Points are in the logo picture's own pixels. While the ball is moving the picture is swapped for a copy with the ball taken out.
+const BALL = { x: 388, y: 492, r: 72.5 };
+const LAP = [[388,492],[300,461],[220,410],[155,355],[105,295],[82,235],[100,190],[150,165],[230,142],[400,100],[650,74],[950,66],[1300,80],[1700,112],[2100,158],[2500,219],[2900,296],[3300,390],[3600,475],[3850,568],[3980,630],[4072,690],[4137,750],[4164,800],[4160,850],[4128,890],[3850,988],[3600,1014],[3300,1020],[2900,1004],[2500,971],[2200,938],[2000,912]];
+let ballArt = null, ballBusy = false;
+async function makeBallArt() {                   // the logo with the ball erased and the stroke under it drawn back in
+  const src = $("printLogo"), c = document.createElement("canvas"); await src.decode(); c.width = src.naturalWidth; c.height = src.naturalHeight;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(src, 0, 0);
+  const d = x.getImageData(BALL.x, BALL.y, 1, 1).data, color = `rgb(${d[0]},${d[1]},${d[2]})`;
+  x.clearRect(300, 400, 161, 172); x.fillStyle = color; x.beginPath();
+  [[299,436.5],[340,461],[380,483],[420,501],[462,520],[462,545],[420,532],[380,518],[340,502],[299,484]].forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.fill();
+  const bare = c.toDataURL("image/png"), im = new Image(); im.src = bare; await im.decode();
+  return { bare, color };
+}
+const along = pts => {                           // a smooth path through the points, walked at an even speed
+  const P = [], at = i => pts[Math.max(0, Math.min(pts.length - 1, i))];
+  for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 8; k++) { const t = k / 8, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    P.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t))); }
+  P.push(pts[pts.length - 1]);
+  const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  return f => { const s = f * L[L.length - 1]; let i = 1; while (i < L.length - 1 && L[i] < s) i++; const t = (s - L[i - 1]) / (L[i] - L[i - 1] || 1); return [0, 1].map(j => P[i - 1][j] + (P[i][j] - P[i - 1][j]) * t); };
+};
+async function ballLap() {
+  if (ballBusy) return;                        // small and only on hover, so it plays even with Windows animation effects off
+  ballBusy = true;
+  const img = $("pageLogo"), full = img.src, dot = document.createElement("span"); dot.className = "logoBall";
+  try { ballArt = ballArt || await makeBallArt(); } catch (e) { ballBusy = false; return; }
+  const place = ([x, y], op) => {                // picture pixels to screen: the picture is fitted left and centred inside its padding
+    const cs = getComputedStyle(img), n = v => parseFloat(cs[v]) || 0, w = img.clientWidth - n("paddingLeft") - n("paddingRight"), h = img.clientHeight - n("paddingTop") - n("paddingBottom"),
+      nat = $("printLogo"), k = Math.min(w / nat.naturalWidth, h / nat.naturalHeight), r = BALL.r * k;
+    Object.assign(dot.style, { width: 2 * r + "px", height: 2 * r + "px", opacity: op, left: img.offsetLeft + n("borderLeftWidth") + n("paddingLeft") + x * k - r + "px",
+      top: img.offsetTop + n("borderTopWidth") + n("paddingTop") + (h - nat.naturalHeight * k) / 2 + y * k - r + "px" });
+  };
+  const lap = along(LAP), home = along([[610,580],[500,540],[BALL.x,BALL.y]]), ease = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2, GO = 2200, BACK = 450;
+  dot.style.background = ballArt.color; place(LAP[0], 1); $("logoLink").append(dot); img.src = ballArt.bare;
+  const t0 = performance.now();
+  const step = now => {
+    const t = Math.max(0, now - t0);
+    if (t < GO) { const f = t / GO; place(lap(ease(f)), Math.min(1, (1 - f) * 12)); }          // round the swoop, fading out at its far tip
+    else if (t < GO + BACK) { const f = (t - GO) / BACK; place(home(ease(f)), Math.min(1, f * 3)); }   // and back in from the near tip
+    else { img.src = full; dot.remove(); ballBusy = false; return; }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+$("logoLink").addEventListener("mouseenter", ballLap);
 function multiTable(forced, S) {                 // the Multi reports' table: one row per curve, with the columns its filter type calls for
   const types = S.map(s => forced || effType(s)), type = forced || (new Set(types).size === 1 ? types[0] : "none");   // curves of different types share the general columns
   const flat = s => { const o = {};               // the panel's rows laid out as columns
@@ -3293,14 +3383,14 @@ function preparePrint() {                        // fill in the print-only parts
   if ($("app").hidden || !view) return;
   if (fxPrintKeep) { if (fxVibId) { cancelAnimationFrame(fxVibId); fxVibId = 0; } fxOvStop(); fxBendOn = false; fxLabels(); }   // printed from the Play tab: the scan stays bent (shaking stops where it is)
   else fxLeave();                                                      // otherwise the Play tab's effects never reach the printed report
-  const S = active(), st = rpt.style || "auto", custom = st === "custom", multi = st.startsWith("m-") || (st === "auto" && S.length > 1), wide = multi || custom;
+  const S = active(), st = signalMode ? "auto" : rpt.style || "auto", custom = st === "custom", multi = !signalMode && (st.startsWith("m-") || (st === "auto" && S.length > 1)), wide = signalMode || multi || custom;   // a signal report is just the logo, a full-width graph and any notes
   const forced = st === "auto" || custom ? null : st.replace("m-", "");   // the filter type the style asks for (null: work it out as the panel does)
   const all = (multi || custom) && S.length ? multiTable(forced, S) : null;
   const mt = custom ? pickCols(all, rpt.cvals) : all;                  // Custom: only the numbers ticked in the Report details box
   const tbls = [], side = !!mt && S.length >= 1 && S.length <= 8;      // up to 8 scans: their numbers go in a column beside the graph, with a column of the table per scan
   if (mt && !side) tbls.push(mt);
   const spt = specReport(S); if (spt) tbls.push(spt);
-  const rgt = wide ? rangeTable(S) : rangeLines() > 10 ? rangeTable(S.slice(0, 1)) : null; if (rgt) tbls.push(rgt);   // Multi and Custom list the ranges in a table; a single scan gets its own box beside the graph, unless there are too many lines to fit there
+  const rgt = signalMode ? null : wide ? rangeTable(S) : rangeLines() > 10 ? rangeTable(S.slice(0, 1)) : null; if (rgt) tbls.push(rgt);   // Multi and Custom list the ranges in a table; a single scan gets its own box beside the graph, unless there are too many lines to fit there
   let stab = null, rw = 0;                                             // the table beside the graph, and rw, mm: how wide that column is
   if (side && custom) {                                                // Custom: a row per scan going down, a column per ticked number, no "Filter Data: ..." heading
     const len = c => String(typeof c === "object" ? c.t : c).length, plain = v => /^-?[\d.]+( \/ -?[\d.]+)?$/.test(v) || v === "–";
@@ -3311,10 +3401,12 @@ function preparePrint() {                        // fill in the print-only parts
   } else if (side) { stab = sideTable(mt); rw = Math.min(140, Math.max(72, 30 + S.length * (S.length <= 4 ? 20 : 13.5))); }
   const keyText = shortNames(S).map((f, i) => S[i].nick === f ? f : S[i].nick + ": " + f);   // the key under the graph says which scan is which file
   let keyRows = 0, keyLeft = 0; for (const k of keyText) { const w = 8 + k.length * 1.75; if (w > keyLeft) { keyRows++; keyLeft = wide ? 267 : 211; } keyLeft -= w; }   // how many lines it wraps to
-  const L = S.length > 1 ? keyRows * 5.5 + .5 : 0, room = (wide ? 148 : 165) - L, minG = 64;   // mm: the key, the space for the graph and its tables, and the smallest graph worth printing
+  const noteRows = (rpt.notes || "").split("\n").reduce((n, t) => n + Math.max(1, Math.ceil(t.length / 150)), 0);
+  const nh = wide && rpt.notes ? noteRows * 3.8 + 9 : 0;               // mm: what the notes box takes from the graph on a wide report
+  const L = S.length > 1 ? keyRows * 5.5 + .5 : 0, room = (wide ? 148 : 165) - L - nh, minG = 64;   // mm: the key, the space for the graph and its tables, and the smallest graph worth printing
   let used = 0, later = false;                                         // each table stays under the graph if a good-sized graph still fits; only then do they go on the next page
   for (const t of tbls) { const h = t.rows.length * 4.3 + 12; if (!later && room - used - h - 3 >= minG) used += h; else later = t.newpage = true; }
-  const gh = used ? room - used - 3 : wide ? room - 3 : 168.8 - L;     // the 3 mm keeps a wide report with no table under its graph from spilling a blank second page
+  const gh = signalMode ? 168.8 - L - (nh ? nh + 2 : 0) : used ? room - used - 3 : wide ? room - 3 : 168.8 - L;     // the 3 mm keeps a wide report with no table under its graph from spilling a blank second page
   if (side) { $("app").dataset.side = "1"; $("app").style.setProperty("--rw", rw + "mm"); $("printData").replaceChildren(rptTable(stab)); } else { delete $("app").dataset.side; $("printData").replaceChildren(); }
   $("app").dataset.rpt = wide ? "wide" : "single"; if (later && !wide) $("app").dataset.long = "1"; else delete $("app").dataset.long;
   document.documentElement.classList.toggle("rpttables", tbls.length > 0);
@@ -3328,7 +3420,7 @@ function preparePrint() {                        // fill in the print-only parts
   const box = title => { const b = document.createElement("div"); b.className = "pbox"; if (title) { const h = document.createElement("h4"); h.textContent = title; b.append(h); } pf.append(b); return b; };
   const row = (parent, label, value, odd) => { const r = document.createElement("div"), l = document.createElement("span"), v = document.createElement("span");
     r.className = "pfr"; l.className = "l"; v.className = "v" + (odd ? " odd" : ""); l.textContent = label + ":"; v.textContent = value; r.append(l, v); parent.append(r); return r; };
-  const idBox = box("Filter I.D."), idRows = [];
+  const idBox = signalMode ? document.createElement("div") : box("Filter I.D."), idRows = [];   // left off the page for a signal file
   for (const [k, label] of RPT) { idRows.push({ l: label, v: rpt[k] || "" }); if (k === "op") idRows.push({ l: "Date", v: new Date().toLocaleDateString() }); }   // the date follows the technician
   const s = S[0], conds = [];
   for (const [name, id, def, unit] of [["Polarization", "pol", "Random", ""], ["A.O.I.", "aoi", "0", " °"], ["Temp", "tempC", "22", " °C"]]) {   // the conditions the scan stands for; one that differs from the usual (Random, 0°, 22 °C) is highlighted
@@ -3337,7 +3429,7 @@ function preparePrint() {                        // fill in the print-only parts
   }
   if (wide) idRows.push(...conds);                                     // Multi and Custom have no Filter Data box, so the conditions join this strip
   idBox.style.flexGrow = wide ? fillRows(idBox, idRows) + 1 : fillRows(idBox, idRows) * .8 + 1;   // on a single report its rows sit closer together, leaving room for the numbers below
-  if (!wide) {
+  if (!wide && !signalMode) {                                          // a signal file has no filter numbers or test conditions
     const fd = box("Filter Data (" + XUNIT + ")"), rows = [];
     if (S.length > 1) rows.push({ l: "Data for", v: s.nick });
     const units = fillRows(fd, rows) + (s ? fdCompact(fd, fdRows(forced || effType(s), s)) : 0);   // the same numbers as the panel beside the graph
@@ -3349,6 +3441,7 @@ function preparePrint() {                        // fill in the print-only parts
     for (const c of conds.slice(1)) { const l = document.createElement("span"), v = document.createElement("span"); l.className = "l"; v.className = "v" + (c.odd ? " odd" : ""); l.textContent = c.l + ":"; v.textContent = c.v; const d = document.createElement("span"); d.append(l, " ", v); pair.append(d); }
     cb.append(pair);
   }
+  if (rpt.notes) { const nb = box("Notes"); nb.classList.add("tight", "pnotes"); const t = document.createElement("div"); t.textContent = rpt.notes; nb.append(t); }
   const lg = $("printLegend"); lg.innerHTML = ""; lg.hidden = S.length < 2;   // one scan needs no key
   if (S.length > 1) S.forEach((sr, i) => {
     const sp = document.createElement("span"), sw = document.createElement("i");
@@ -3374,18 +3467,18 @@ $("rptTitle").onkeydown = RI[0].onkeydown;
 let toPdf = false;                               // Save as PDF goes through the same report window and the browser's print window
 const goText = t => { const b = $("rptGo"), tn = [...b.childNodes].reverse().find(n => n.nodeType === 3); if (tn) tn.textContent = t; else b.append(t); };
 $("pdfbtn").onclick = () => { $("printbtn").onclick(); toPdf = true; goText("Save as PDF"); };
-$("printbtn").onclick = () => { toPdf = false; goText("Print"); $("rptTitle").value = rpt.title || ""; RI.forEach((i, n) => i.value = rpt[RPT[n][0]] || ""); $("rptStamp").checked = rpt.stamp; $("rptStyle").value = rpt.style; if (!$("rptStyle").value) $("rptStyle").value = "auto"; customList(); $("rptDlg").hidden = false; $("rptTitle").focus(); };
+$("printbtn").onclick = () => { toPdf = false; goText("Print"); $("rptTitle").value = rpt.title || ""; $("notes").value = rpt.notes || ""; RI.forEach((i, n) => i.value = rpt[RPT[n][0]] || ""); $("rptStamp").checked = rpt.stamp; $("rptStyle").value = rpt.style; if (!$("rptStyle").value) $("rptStyle").value = "auto"; customList(); $("rptDlg").hidden = false; $("rptTitle").focus(); };
 $("rptCancel").onclick = closeRpt;
 $("rptDlg").addEventListener("pointerdown", e => { if (e.target === $("rptDlg")) closeRpt(); });
 $("rptDlg").addEventListener("keydown", e => { if (e.key === "Escape") closeRpt(); });
 $("rptGo").onclick = () => {
-  rpt.title = $("rptTitle").value.trim(); RI.forEach((i, n) => rpt[RPT[n][0]] = i.value.trim()); rpt.stamp = $("rptStamp").checked; rpt.style = $("rptStyle").value;
+  rpt.title = $("rptTitle").value.trim(); rpt.notes = $("notes").value.trim(); RI.forEach((i, n) => rpt[RPT[n][0]] = i.value.trim()); rpt.stamp = $("rptStamp").checked; rpt.style = $("rptStyle").value;
   const cks = [...$("rptCkList").querySelectorAll("input")]; if (rpt.style === "custom" && cks.length) rpt.cvals = [...(rpt.cvals || []).filter(k => !cks.some(c => c.value === k)), ...cks.filter(c => c.checked).map(c => c.value)];   // numbers this scan doesn't have stay as you left them
   try { if (rpt.cvals) localStorage.setItem("plotCustomVals", JSON.stringify(rpt.cvals)); localStorage.setItem("plotRptStyle", rpt.style); localStorage.setItem("plotOperator", rpt.op); localStorage.setItem("plotInstrument", rpt.inst); localStorage.setItem("plotStamp", rpt.stamp ? "1" : "0"); } catch (e) {}
   closeRpt(); preparePrint();
   const t0 = document.title;
   if (toPdf) {                                   // the browser names the PDF after the page title, so it gets the report's own name for a moment
-    const nm = [rpt.title, rpt.pn, rpt.sn, rpt.lot].filter(Boolean).join(" ") || (files[0] && files[0].fname || "Report").replace(/\.\w+$/, "");
+    const nm = (signalMode ? [rpt.title] : [rpt.title, rpt.pn, rpt.sn, rpt.lot]).filter(Boolean).join(" ") || (files[0] && files[0].fname || "Report").replace(/\.\w+$/, "");
     const d = new Date(), ymd = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");   // today's local date
     document.title = (nm + " " + ymd).replace(/[\\/:*?"<>|]+/g, "-");
     addEventListener("afterprint", () => { document.title = t0; }, { once: true });
@@ -3584,6 +3677,7 @@ function fxLabels() {
   $("fxDoom").textContent = fxOv && fxOv.kind === "doom" ? "■ Stop" : "▶ Doom";
   $("fxMyst").textContent = fxOv && fxOv.kind === "myst" ? "■ Stop" : "▶ Mystify";
   $("fxStars").textContent = fxOv && fxOv.kind === "stars" ? "■ Stop" : "▶ Starfield";
+  $("fxStamp").textContent = fxOv && fxOv.kind === "stamp" ? "■ Stop" : "▶ Picture curve";
   if (!fxBendOn) cv.style.cursor = "";
 }
 function fxVibStop() { if (!fxVibId) return; cancelAnimationFrame(fxVibId); fxVibId = 0; fxClean(); fxLabels(); }
@@ -3896,6 +3990,31 @@ function fxStars() {
   });
 }
 $("fxMyst").onclick = fxMyst; $("fxStars").onclick = fxStars;
+
+// Picture curve: a copy of the last pasted picture lands on every data point of every scan, left to right
+function fxStamp() {
+  if (!(fxOv && fxOv.kind === "stamp")) {
+    if (!view) return playSay("Load a scan first.");
+    if (!pics.length) return playSay("Paste a picture first (Ctrl+V), then press Picture curve.");
+  }
+  fxOvStart("stamp", (x, tt, dtf, st) => {
+    if (!pics.length) return fxOvStop();
+    const { img, ar } = pics[pics.length - 1], size = Number($("fxStampSize").value), key = [view.a, view.b, view.lo, view.hi, G.lo, G.hi, G.pw, G.ph, size, fxc.width, fxc.height, ar].join();
+    if (st.key !== key || st.img !== img) {                       // first frame, or the zoom, size or picture changed: start over
+      const span = view.b - view.a;
+      st.key = key; st.img = img; st.w = size / Math.max(1, ar); st.h = st.w * ar; st.done = 0; st.at = 0; st.pts = [];
+      for (const s of active()) for (let i = 0; i < s.n; i++) { const X = s.X[i], y = s.c.v[i];
+        if (X >= view.a && X <= view.b && y >= G.lo && y <= G.hi) st.pts.push({ x: G.L + (X - view.a) / span * G.pw, y: G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph }); }
+      st.pts.sort((a, b) => a.x - b.x);
+      x.clearRect(0, 0, 1e5, 1e5);
+      if (!st.pts.length) return fxOvStop();
+    }
+    st.at = Math.min(st.pts.length, st.at + Math.max(1, st.pts.length / 240) * dtf);   // about 4 seconds at Medium speed
+    for (; st.done < Math.floor(st.at); st.done++) { const p = st.pts[st.done]; x.drawImage(img, p.x - st.w / 2, p.y - st.h / 2, st.w, st.h); }
+  });
+  if (fxOv && fxOv.kind === "stamp") { picsAway = true; fxOv.cleanup = () => { picsAway = false; draw(); }; draw(); playSay("Building your scan out of the picture. Press Stop to get the plain graph back, or Save picture to keep it."); }
+}
+$("fxStamp").onclick = fxStamp;
 
 // ----- keep it: save or print the scan as the Play tab has left it -----
 $("fxPng").onclick = () => {                     // the graph and any show running over it, in one picture
