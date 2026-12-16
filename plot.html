@@ -53,7 +53,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .fdlist { display: grid; gap: .1rem; max-height: 18rem; overflow-y: auto; }
   .fdlist label { display: flex; gap: .6rem; align-items: center; padding: .15rem 0; cursor: pointer; }
   .fdlist .fdinfo { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  body.signal .tab:not([data-tab=data], [data-tab=modify], [data-tab=export], [data-tab=ocr]), body.signal #modcol > :not(.dispbox), body.signal :is(.filtsec, .tipcol, #sideCol, #notesBox, #notesBox + .hint, .finder, .meas), body.signal .controls:has(#spec) { display: none !important; }   /* a signal file is just a line to zoom around in: no wavelengths, ranges, specs or reports */
+  body.signal .tab:not([data-tab=data], [data-tab=modify], [data-tab=export], [data-tab=ocr], [data-tab=trace]), body.signal #modcol > :not(.dispbox), body.signal :is(.filtsec, .tipcol, #sideCol, #notesBox, #notesBox + .hint, .finder, .meas), body.signal .controls:has(#spec) { display: none !important; }   /* a signal file is just a line to zoom around in: no wavelengths, ranges, specs or reports */
   @media print { body.signal.signal #sideCol { display: flex !important; } }   /* a signal report still has its ID and Notes boxes */
   body.signal :is(label:has(> #rptStyle), #rptCustom, #rptFields) { display: none !important; }   /* no filter types or filter I.D. to fill in for a signal file */
   @media print { body.signal.signal #app[data-rpt=wide] #sideCol { order: 1; } }   /* its notes go under the graph */
@@ -449,6 +449,15 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .ocbar { height: 6px; border-radius: 99px; background: #ffffff22; overflow: hidden; } .ocbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
   .ocdrop.over { outline: 2px dashed var(--accent); outline-offset: 4px; }
   #ocStatus.err { color: #ff6b6b; }
+  /* ---- Picture to Scan tab ---- */
+  .trgrid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 1rem; align-items: start; } @media (max-width: 900px) { .trgrid { grid-template-columns: 1fr; } }
+  .trwork { position: relative; display: grid; place-items: center; min-height: 9rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; overflow: hidden; }
+  .trwork canvas { display: block; width: 100%; touch-action: none; cursor: crosshair; }
+  .trbox { display: grid; gap: .5rem; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 4px; }
+  .trbox input[type=text] { width: 6.5rem; }
+  .trsw { display: inline-block; width: 1.4rem; height: 1rem; border: 1px solid var(--line); border-radius: 3px; vertical-align: middle; background: transparent; }
+  #trStatus.err { color: #ff6b6b; }
+  #trRead { font-variant-numeric: tabular-nums; }
   /* ---- the self-playing demo (▶ Watch the demo) ---- */
   #tourShield { position: fixed; inset: 0; z-index: 85; cursor: progress; }
   #tourCap { position: fixed; z-index: 94; top: 12px; left: 50%; transform: translateX(-50%); width: min(780px, calc(100vw - 24px)); display: flex; align-items: center; gap: .9rem; padding: .75rem 1rem .85rem; border-radius: 12px; background: #0b1220f5; color: #fff; border: 1px solid #ffffff40; box-shadow: 0 10px 30px #000a; font: 600 1.05rem/1.35 "Segoe UI", system-ui, sans-serif; text-shadow: none; overflow: hidden; }
@@ -573,6 +582,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       <button type="button" class="tab" role="tab" data-tab="specs">Specs</button>
       <button type="button" class="tab" role="tab" data-tab="export">Export</button>
       <button type="button" class="tab" role="tab" data-tab="ocr">Image to Text</button>
+      <button type="button" class="tab" role="tab" data-tab="trace">Picture to Scan</button>
       <button type="button" class="tab playtab" role="tab" data-tab="play" tabindex="-1" aria-hidden="true">Play</button>   <!-- an invisible easter egg: still clickable, just not seen -->
       <button type="button" class="tab" role="tab" data-tab="library">Reference</button>
       <button type="button" class="tab" role="tab" data-tab="tips">Tips</button>
@@ -834,6 +844,55 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
           </div>
           <textarea id="ocOut" class="octa" readonly spellcheck="false" aria-label="The result" placeholder="The result appears here."></textarea>
           <div class="bar"><button type="button" id="ocCopy" disabled>Copy</button><button type="button" id="ocClear">Clear</button><span class="hint" id="ocCount"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel" data-tab="trace" hidden>
+      <div class="bar ocdrop" id="trDrop">
+        <button type="button" id="trChoose">Choose a picture</button>
+        <button type="button" id="trPaste" title="Paste the picture you copied or screenshotted">Paste</button>
+        <input type="file" id="trFile" accept="image/*" hidden>
+        <span class="hint">A screenshot, a scanned page or a photo of a graph. The page finds the box, reads the numbers and units, and traces the curve. It all happens in your browser; nothing is uploaded.</span>
+      </div>
+      <div class="ocbar" id="trBar" hidden><i id="trBarFill"></i></div>
+      <p class="hint" id="trStatus" role="status"></p>
+      <div class="trgrid">
+        <div class="ocside">
+          <div class="trwork" id="trWork"><span class="hint" id="trHint">No picture yet.</span><canvas id="trCv" hidden></canvas></div>
+          <span class="hint" id="trRead">Point at the picture to read off its X and Y.</span>
+        </div>
+        <div class="ocside">
+          <div class="trbox"><b>1. The graph's box</b>
+            <span class="hint">The blue box should sit on the graph's frame. If not, drag its corners. Corners can go on any grid lines whose numbers you know; for a photo taken at an angle, put each corner on its own spot.</span>
+            <div class="controls">
+              <label class="txt">X at left <input type="text" id="trX0" inputmode="decimal"></label>
+              <label class="txt">X at right <input type="text" id="trX1" inputmode="decimal"></label>
+              <label class="txt">in <select id="trXu"><option value="nm">nm</option><option value="um">µm</option><option value="cm">cm⁻¹</option></select></label>
+            </div>
+            <div class="controls">
+              <label class="txt">Y at bottom <input type="text" id="trY0" inputmode="decimal"></label>
+              <label class="txt">Y at top <input type="text" id="trY1" inputmode="decimal"></label>
+              <label class="txt">as <select id="trYu"><option value="pct">% (0 to 100)</option><option value="frac">a fraction (0 to 1)</option><option value="od">O.D.</option></select></label>
+            </div>
+            <div class="bar"><button type="button" id="trAuto" disabled>Find it again</button></div>
+          </div>
+          <div class="trbox"><b>2. The curve</b>
+            <span class="hint">The pink line is what it traced. Wrong curve? Click on the right one. Something else got picked up? Turn on Rub out and drag over it.</span>
+            <div class="controls">
+              <label>Colour <span class="trsw" id="trSw"></span></label>
+              <label title="How close a colour must be to count as the curve">Match <input type="range" id="trTol" min="8" max="80" value="32"></label>
+              <label><input type="checkbox" id="trErase"> Rub out</label>
+              <button type="button" id="trUnerase" disabled>Undo rub out</button>
+            </div>
+          </div>
+          <div class="trbox"><b>3. Use it</b>
+            <div class="controls">
+              <label class="txt">Scan type <select id="trKind"><option value="T">Transmission</option><option value="R">Reflection</option></select></label>
+              <label class="txt">A point every <select id="trStep"><option value="auto">pixel (rounded)</option><option value="0">pixel (exact)</option><option value="0.5">0.5 nm</option><option value="1">1 nm</option><option value="2">2 nm</option><option value="5">5 nm</option><option value="10">10 nm</option><option value="20">20 nm</option></select></label>
+              <label title="Evens out the stair-steps a line drawn in pixels has"><input type="checkbox" id="trSmooth" checked> Smooth pixel steps</label>
+            </div>
+            <div class="bar"><button type="button" id="trOpen" disabled>Open as a scan</button><button type="button" id="trOver" disabled>Add as overlay</button><button type="button" id="trSave" disabled>Save as CSV</button><span class="hint" id="trCount"></span></div>
+          </div>
         </div>
       </div>
     </div>
@@ -3190,7 +3249,8 @@ const ICON_FOR = {                               // which picture goes on which 
   zoom: "zoomin", clear: "del", clearall: "del", reset: "zoomout", anClear: "del", addspec: "plus", specSetLoad: "open", specSetDel: "del",
   specSetSave: "save", specCsvOut: "save", specCsvAll: "save", specCsvIn: "open", csv: "save", pdfbtn: "doc", printbtn: "print", rptGo: "print",
   "tab:data": "doc", "tab:library": "books", "tab:modify": "pencil", "tab:display": "monitor", "tab:ranges": "ruler", "tab:annotate": "note",
-  "tab:specs": "specs", "tab:filter": "chart", "tab:export": "save", "tab:ocr": "ocr", "tab:tips": "bulb",
+  "tab:specs": "specs", "tab:filter": "chart", "tab:export": "save", "tab:ocr": "ocr", "tab:tips": "bulb", "tab:trace": "chart",
+  trChoose: "open", trPaste: "paste", trSave: "save", trOpen: "chart", trOver: "addfile",
   "tab:draw": "brush", dDelSel: "del", dClear: "del", dUndo: "undo", dRedo: "redo",
 };
 for (const [k, name] of Object.entries(ICON_FOR)) {
@@ -3515,7 +3575,7 @@ function loadPasted(text) {                      // cells copied from Excel arri
 addEventListener("paste", e => {                 // Ctrl+V anywhere except while typing in a box
   const el = e.target; if (el && el.closest && (el.closest("textarea, [contenteditable]") || (el.closest("input") && !/^(checkbox|radio|color|file)$/.test(el.type)))) return;
   const t = e.clipboardData && e.clipboardData.getData("text/plain");
-  if (!t || !t.trim()) { const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(f => f.type.startsWith("image/")); if (f) { e.preventDefault(); if (curTab() === "ocr") ocrLoad(f); else pastePic(f); } return; }   // a screenshot: on the Image to Text tab it is read; anywhere else it goes on the graph
+  if (!t || !t.trim()) { const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(f => f.type.startsWith("image/")); if (f) { e.preventDefault(); if (curTab() === "ocr") ocrLoad(f); else if (curTab() === "trace") trLoad(f); else pastePic(f); } return; }   // a screenshot: on the Image to Text tab it is read; anywhere else it goes on the graph
   e.preventDefault(); loadPasted(t);
 });
 $("pastebtn").onclick = async () => {
@@ -3532,6 +3592,7 @@ addEventListener("drop", e => {
   if (ents.some(en => en.isDirectory)) return folderDropped(ents);
   const dropped = [...e.dataTransfer.files];
   if (dropped.length && curTab() === "ocr" && dropped[0].type.startsWith("image/")) return ocrLoad(dropped[0]);   // a picture dropped on the Image to Text tab is read
+  if (dropped.length && curTab() === "trace" && dropped[0].type.startsWith("image/")) return trLoad(dropped[0]);   // and one dropped on the Picture to Scan tab is traced
   if (dropped.length) openFiles(e.dataTransfer.files, false);
 });
 
@@ -4185,6 +4246,7 @@ refreshLib();
 // ---------- 10b. IMAGE TO TEXT TAB: read the text in a screenshot, then copy it as it is, as one column or as one row ----------
 // The reader (tesseract.js, kept in vendor/tesseract) runs in this browser; nothing is uploaded. It loads the first time it is needed.
 const curTab = () => (document.querySelector(".tab.on") || { dataset: {} }).dataset.tab;
+let ocrWorker = null;                            // set below: the shared text reader, also used by the Picture to Scan tab to read axis numbers
 let ocrLoad = null;                              // set below: read a picture (used by Ctrl+V and by dropping a picture on this tab)
 {
   const V = "vendor/tesseract/", ocSay = (t, err) => { $("ocStatus").textContent = t; $("ocStatus").classList.toggle("err", !!err); };
@@ -4240,7 +4302,7 @@ let ocrLoad = null;                              // set below: read a picture (u
     $("ocInvert").checked = sum / (px.length / 4) < 110;
     read();
   }
-  ocrLoad = load;
+  ocrLoad = load; ocrWorker = getWorker;
   $("ocChoose").onclick = () => $("ocFile").click();
   $("ocFile").onchange = () => { load($("ocFile").files[0]); $("ocFile").value = ""; };
   $("ocPaste").onclick = async () => {
@@ -4280,6 +4342,373 @@ let ocrLoad = null;                              // set below: read a picture (u
     $("ocPreview").hidden = true; $("ocPreview").removeAttribute("src"); $("ocHint").hidden = false; $("ocRaw").value = ""; ocSay(""); format();
   };
   format();
+}
+
+// ---------- 10c. PICTURE TO SCAN TAB: turn a picture of a graph back into numbers ----------
+// Finds the graph's box from its grid lines, reads the axis numbers with the same text reader, picks the curve's colour and follows it
+// column by column. A photo taken at an angle is straightened from the box's four corners. Everything stays in this browser.
+let trLoad = null;                               // set below: open a picture on this tab (used by Ctrl+V and by dropping a picture)
+{
+  const cv2 = $("trCv"), cx = cv2.getContext("2d");
+  const trSay = (t, err) => { $("trStatus").textContent = t; $("trStatus").classList.toggle("err", !!err); };
+  const M = .02;                                 // a little room around the box is straightened too, for a curve that touches its edge
+  let P = null;                                  // the picture: { c (canvas), W, H, px (rgba), bg (its paper grey), name }
+  let quad = null, box = null;                   // the box's corners in picture pixels (top-left, top-right, bottom-right, bottom-left); box: what was found by itself
+  let strokes = [], mask = null, mc = null;      // rubbed out: the strokes, the pixels they cover (1 = ignore) and a red copy to show them
+  let col = null, seed = null;                   // the curve's colour [r, g, b], and a spot on it [x, y] (null: pick one)
+  let R = null, pts = [], thick = 3;             // R: the straightened box; pts: the traced curve as { i (column), x, y } in straightened pixels
+  let busy = false, scale = 1, dragK = -1, rubbing = null, hoverK = -1, lastPt = null;
+
+  // colours are compared as people see them (CIE Lab), so "close" means close to the eye
+  const LUT = Float32Array.from({ length: 256 }, (_, i) => { const v = i / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+  const fl = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  function lab(r, g, b) { const R_ = LUT[r], G_ = LUT[g], B_ = LUT[b];
+    const x = fl((.4124 * R_ + .3576 * G_ + .1805 * B_) / .95047), y = fl(.2126 * R_ + .7152 * G_ + .0722 * B_), z = fl((.0193 * R_ + .1192 * G_ + .9505 * B_) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; }
+
+  // the box's corners give a perspective map from a unit square (u, v) to the picture, and back
+  function homog(q) {
+    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3; let g = 0, h = 0;
+    if (Math.abs(sx) > 1e-9 || Math.abs(sy) > 1e-9) { const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, d = dx1 * dy2 - dx2 * dy1; g = (sx * dy2 - dx2 * sy) / d; h = (dx1 * sy - sx * dy1) / d; }
+    return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h, 1]; }
+  const fwd = (H, u, v) => { const w = H[6] * u + H[7] * v + H[8]; return [(H[0] * u + H[1] * v + H[2]) / w, (H[3] * u + H[4] * v + H[5]) / w]; };
+  function inv3([a, b, c, d, e, f, g, h, i]) { const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C;
+    return [A / det, -(b * i - c * h) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, -(a * f - c * d) / det, C / det, -(a * h - b * g) / det, (a * e - b * d) / det]; }
+  const toU = i => i / R.w * (1 + 2 * M) - M, toV = j => j / R.h * (1 + 2 * M) - M;   // straightened pixels (edges at whole numbers) to box fractions
+
+  function straighten() {                        // the box (and a margin) resampled square-on, finer for small pictures so the line's middle falls between pixels
+    const H = homog(quad), d = (a, b) => Math.hypot(quad[a][0] - quad[b][0], quad[a][1] - quad[b][1]);
+    const wd = Math.max(d(0, 1), d(3, 2)), ht = Math.max(d(0, 3), d(1, 2)), k = wd < 1000 ? 2 : 1;
+    const w = Math.max(20, Math.min(4000, Math.round(wd * k * (1 + 2 * M)))), h = Math.max(20, Math.min(3000, Math.round(ht * k * (1 + 2 * M))));
+    const L = new Float32Array(w * h), A = new Float32Array(w * h), B = new Float32Array(w * h), mk = new Uint8Array(w * h), { W, H: PH, px } = P;
+    for (let j = 0; j < h; j++) { const v = (j + .5) / h * (1 + 2 * M) - M;
+      for (let i = 0; i < w; i++) { const u = (i + .5) / w * (1 + 2 * M) - M, [x, y] = fwd(H, u, v), o = j * w + i;
+        if (!(x >= 0 && y >= 0 && x <= W - 1 && y <= PH - 1)) { mk[o] = 2; continue; }   // off the picture
+        const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, x1 = Math.min(x0 + 1, W - 1), y1 = Math.min(y0 + 1, PH - 1);
+        const p00 = (y0 * W + x0) * 4, p10 = (y0 * W + x1) * 4, p01 = (y1 * W + x0) * 4, p11 = (y1 * W + x1) * 4;
+        const ch = c => Math.round((px[p00 + c] * (1 - fx) + px[p10 + c] * fx) * (1 - fy) + (px[p01 + c] * (1 - fx) + px[p11 + c] * fx) * fy);
+        const [l, a, b] = lab(ch(0), ch(1), ch(2)); L[o] = l; A[o] = a; B[o] = b;
+        if (mask[Math.round(y) * W + Math.round(x)]) mk[o] = 1; } }
+    R = { w, h, L, A, B, mk, H, Hi: inv3(H) };
+  }
+
+  function runTrace() {                          // follow the curve's colour from one spot, left and right, one column at a time
+    pts = []; if (!R || !col) return;
+    const { w, h, L, A, B, mk } = R, [tl, ta, tb] = lab(...col), tol = +$("trTol").value, wt = new Float32Array(w * h);
+    for (let o = 0; o < w * h; o++) { if (mk[o]) continue; const d = Math.hypot(L[o] - tl, A[o] - ta, B[o] - tb); if (d < tol) wt[o] = 1 - d / tol * .85; }   // soft edges count for less
+    const cols = Array.from({ length: w }, (_, i) => {   // each column's stretches of curve colour: top, bottom, weighted middle
+      const out = []; let j = 0;
+      while (j < h) { if (!wt[j * w + i]) { j++; continue; }
+        let s = 0, sy = 0, t = j, e = j, gap = 0;
+        for (; j < h; j++) { const v = wt[j * w + i]; if (v) { s += v; sy += v * j; e = j; gap = 0; } else if (++gap > 1) break; }
+        if (e + 1 - t < h * .75) out.push({ t, b: e + 1, c: sy / s + .5, s }); }   // a stretch nearly the box's full height is a grid line or the axis, not the curve
+      return out; });
+    let si = -1, sr = null;
+    const inBox = i => { const u = toU(i + .5); return u >= 0 && u <= 1; };
+    if (seed) {                                  // a spot you clicked: the stretch nearest it
+      const [u, v] = fwd(R.Hi, seed[0], seed[1]), ci = Math.floor((u + M) / (1 + 2 * M) * w), cj = (v + M) / (1 + 2 * M) * h;
+      for (let r = 0; r < 8 && !sr; r++) for (const i of [ci - r, ci + r]) { if (i < 0 || i >= w || sr) continue;
+        let bd = 6 + r * 2; for (const s of cols[i]) { const dd = Math.max(0, s.t - cj, cj - s.b); if (dd < bd) bd = dd, sr = s, si = i; } }
+      if (!sr) return trSay("That spot isn't on a line of that colour. Click right on the curve.", true);
+    } else {                                     // by itself: the strongest column that holds just one short stretch, away from the edges
+      let bs = 0; for (let i = 0; i < w; i++) { if (!inBox(i) || cols[i].length !== 1) continue; const s = cols[i][0]; if (s.b - s.t < h * .05 && s.s > bs) bs = s.s, sr = s, si = i; }
+      if (!sr) return;
+    }
+    thick = Math.max(2, Math.min(h / 20, sr.b - sr.t));
+    const pick = new Array(w).fill(null); pick[si] = sr;
+    for (const dir of [1, -1]) {
+      let last = sr, slope = 0, miss = 0;
+      for (let i = si + dir; i >= 0 && i < w; i += dir) {
+        const pred = last.c + slope * (miss + 1), lim = thick * 1.5 + miss * thick + 2;
+        let best = null, bsc = Infinity;
+        for (const s of cols[i]) { const gap = Math.max(0, s.t - last.b, last.t - s.b); if (gap > lim) continue;
+          const sc = gap + .5 * Math.max(0, s.t - pred, pred - s.b); if (sc < bsc) bsc = sc, best = s; }
+        if (!best) { if (++miss > Math.max(8, w * .03)) break; continue; }   // a short break (a label, a rubbed-out bit) is jumped; a long one ends the trace
+        pick[i] = best; const tall = best.b - best.t > thick * 2.5 + 2;
+        slope = tall ? 0 : slope * .6 + (best.c - last.c) / (miss + 1) * .4; last = best; miss = 0;
+      }
+    }
+    const hs = pick.filter(Boolean).map(s => s.b - s.t).sort((a, b) => a - b); thick = Math.max(1.5, hs[hs.length >> 2] || thick);   // the line's own thickness: most stretches are just that
+    const steep = s => s && s.b - s.t > thick * 2.5 + 2;
+    const smooth = $("trSmooth").checked, mid = pick.map(s => s && s.c);
+    if (smooth) for (let i = 1; i < w - 1; i++) { const a = pick[i - 1], s = pick[i], b = pick[i + 1];   // a light 1-2-1 average evens out the pixel stair-steps, but never across a steep edge
+      if (a && s && b && ![a, s, b].some(steep) && Math.abs(a.c - s.c) < thick && Math.abs(b.c - s.c) < thick) mid[i] = (a.c + 2 * s.c + b.c) / 4; }
+    for (let i = 0; i < w; i++) {
+      if (!pick[i]) continue;
+      if (!steep(pick[i])) { pts.push({ i, x: i + .5, y: mid[i] }); continue; }
+      let ib = i; while (ib + 1 < w && steep(pick[ib + 1])) ib++;   // a steep stretch (an edge, or a narrow peak): read it row by row instead, where the line is thin
+      const c0 = Math.max(0, i - 1), c1 = Math.min(w - 1, ib + 1); let j0 = h, j1 = 0;
+      for (let c = c0; c <= c1; c++) if (pick[c]) { j0 = Math.min(j0, pick[c].t); j1 = Math.max(j1, pick[c].b); }
+      const chains = [];
+      for (let j = j0; j < j1; j++) {
+        let x = c0; while (x <= c1) {               // each stretch of curve colour across this row, inside what the columns picked
+          const inPick = c => pick[c] && j >= pick[c].t && j < pick[c].b && wt[j * w + c];
+          if (!inPick(x)) { x++; continue; }
+          let s = 0, sx = 0; while (x <= c1 && inPick(x)) { const v = wt[j * w + x]; s += v; sx += v * x; x++; }
+          const xc = sx / s + .5; let ch = chains.find(q => q.lastJ >= j - 2 && q.lastJ < j && Math.abs(q.lastX - xc) < 3);
+          if (!ch) chains.push(ch = { p: [] }); ch.p.push([xc, j + .5]); ch.lastJ = j; ch.lastX = xc; }
+      }
+      for (const ch of chains) ch.p.forEach(([x, y], k) => {   // a short running average along each chain steadies the pixel jitter
+        const a = ch.p.slice(Math.max(0, k - 2), k + 3), xm = a.reduce((s, q) => s + q[0], 0) / a.length;
+        pts.push({ i: Math.min(w - 1, Math.max(0, Math.floor(smooth ? xm : x))), x: smooth ? xm : x, y }); });
+      i = ib;
+    }
+    pts.sort((a, b) => a.x - b.x);
+  }
+
+  // the numbers: X and Y at the box's edges, typed or read from the picture
+  const num = id => { const s = $(id).value.trim().replace(/,/g, "").replace(/[−–]/g, "-"); return s === "" ? NaN : Number(s); };
+  function series() {                            // the traced curve in real units: [[nm, %], ...] from short to long wavelength, or a reason it can't be
+    const x0 = num("trX0"), x1 = num("trX1"), y0 = num("trY0"), y1 = num("trY1");
+    if (![x0, x1, y0, y1].every(isFinite) || x0 === x1 || y0 === y1) return "Type the X and Y numbers at the box's edges.";
+    if (!pts.length) return "No curve traced yet. Click on the curve in the picture.";
+    const xu = $("trXu").value, yu = $("trYu").value;
+    const out = pts.filter(p => toU(p.x) > -.004 && toU(p.x) < 1.004).map(p => { const X = x0 + toU(p.x) * (x1 - x0), Y = y0 + (1 - toV(p.y)) * (y1 - y0);
+      return { i: p.i, x: xu === "um" ? X * 1000 : xu === "cm" ? 1e7 / X : X, y: yu === "frac" ? Y * 100 : yu === "od" ? 100 * 10 ** -Y : Y }; })
+      .filter(p => isFinite(p.x) && isFinite(p.y) && p.x > 0).sort((a, b) => a.x - b.x || a.i - b.i);
+    if (out.length < 2) return "Not enough of the curve was traced.";
+    const sel = $("trStep").value; if (sel === "0") return { rows: out.map(p => [p.x, p.y]), step: 0 };
+    const span = out[out.length - 1].x - out[0].x, per = span / (new Set(out.map(p => p.i)).size - 1 || 1);
+    let st = +sel; if (sel === "auto") { const e = 10 ** Math.floor(Math.log10(per)); st = [1, 2, 5, 10].map(m => m * e).find(s => s >= per * .999); }
+    const rows = [], gapMax = Math.max(4, R.w * .012); let k = 0;   // fill short breaks in the trace, but leave long ones empty
+    for (let x = Math.ceil(out[0].x / st - 1e-9) * st; x <= out[out.length - 1].x + 1e-9; x = +(x + st).toPrecision(12)) {
+      while (k < out.length - 2 && out[k + 1].x < x) k++;
+      const a = out[k], b = out[k + 1]; if (Math.abs(b.i - a.i) > gapMax) continue;
+      rows.push([x, b.x === a.x ? (a.y + b.y) / 2 : a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)]); }
+    const ys = out.map(p => p.y), yr = Math.max(...ys) - Math.min(...ys), tips = [];   // the very top of a narrow peak (or bottom of a dip) falls between the even steps: keep it too
+    for (let k = 1; k < out.length - 1; k++) { const p = out[k], win = out.filter(q => Math.abs(q.x - p.x) <= st * 1.5);
+      const isMax = win.every(q => q.y <= p.y), isMin = win.every(q => q.y >= p.y); if (!isMax && !isMin) continue;
+      const r = rows.findIndex(q => q[0] > p.x); if (r <= 0) continue;
+      const [x0, y0] = rows[r - 1], [x1, y1] = rows[r], yi = y0 + (y1 - y0) * (p.x - x0) / (x1 - x0);
+      if (Math.abs(p.y - yi) > yr * .005 && Math.abs(p.x - x0) > st * .05 && Math.abs(x1 - p.x) > st * .05) tips.push([+p.x.toFixed(6), p.y]); }
+    for (const t of tips) if (!rows.some(q => Math.abs(q[0] - t[0]) < st * .05)) rows.push(t);
+    rows.sort((a, b) => a[0] - b[0]);
+    return { rows, step: st, tips: tips.length };
+  }
+  function csvText() {
+    const s = series(); if (typeof s === "string") { trSay(s, true); return null; }
+    const dx = s.step ? Math.max(0, -Math.floor(Math.log10(s.step) + 1e-9)) : 2;
+    return "Wavelength (nm)," + ($("trKind").value === "R" ? "%R" : "%T") + "\n" + s.rows.map(([x, y]) => x.toFixed(!s.step || Math.abs(x / s.step - Math.round(x / s.step)) < 1e-6 ? dx : dx + 1) + "," + y.toFixed(3)).join("\n") + "\n";
+  }
+  function report() {                            // the count under the buttons, and which buttons can be used
+    const s = series(), ok = typeof s !== "string";
+    for (const id of ["trOpen", "trOver", "trSave"]) $(id).disabled = !ok;
+    $("trCount").textContent = ok ? s.rows.length.toLocaleString() + " points, " + fmtN(s.rows[0][0]) + " to " + fmtN(s.rows[s.rows.length - 1][0]) + " nm" : s;
+    $("trSw").style.background = col ? "rgb(" + col.join(",") + ")" : "transparent";
+  }
+  const fmtN = v => (+v.toPrecision(6)).toLocaleString();
+
+  // finding the box by itself: the long straight lines of its grid or axes
+  function findBox() {
+    const { W, H, px } = P, g = new Uint8Array(W * H), hist = new Uint32Array(256);
+    for (let o = 0; o < W * H; o++) { const v = (px[o * 4] * 299 + px[o * 4 + 1] * 587 + px[o * 4 + 2] * 114) / 1000 | 0; g[o] = v; hist[v]++; }
+    let bg = 0; for (let v = 1; v < 256; v++) if (hist[v] > hist[bg]) bg = v; P.bg = bg;   // the paper: its most common grey
+    const thin = (o, d) => { const a = g[o] - g[o - d], b = g[o] - g[o + d]; return (a > 8 && b > 8) || (a < -8 && b < -8); };   // a thin line: different from both sides of it (the edge of a sheet of paper isn't)
+    const hInk = o => o >= 4 * W && o < (H - 4) * W && thin(o, 4 * W), vInk = o => { const x = o % W; return x >= 4 && x < W - 4 && thin(o, 4); };
+    let ink = hInk;
+    const scan = (n, len, at, min) => { const out = [];   // every row (or column): its longest stretch of ink, allowing small breaks
+      const jump = Math.max(6, len * .02);       // a line is broken where the curve or a label crosses it: jump short breaks
+      for (let a = 0; a < n; a++) { let s = -1, e = -1, gap = 0, bl = 0, bs = 0, be = 0;
+        for (let b = 0; b <= len; b++) { if (b < len && ink(at(a, b))) { if (s < 0) s = b; e = b; gap = 0; } else if (s >= 0 && (b === len || ++gap > jump)) { if (e - s > bl) bl = e - s, bs = s, be = e; s = -1; gap = 0; } }
+        if (bl >= min) out.push([a, bs, be]); }
+      const lines = []; for (const r of out) { const l = lines[lines.length - 1];   // neighbouring rows with the same stretch are one thick line
+        if (l && r[0] - l.a1 <= 1 && Math.abs(r[1] - l.s) < 4 && Math.abs(r[2] - l.e) < 4) { l.a1 = r[0]; l.sum += r[0]; l.n++; } else lines.push({ a0: r[0], a1: r[0], s: r[1], e: r[2], sum: r[0], n: 1 }); }
+      return lines.map(l => ({ at: l.sum / l.n, s: l.s, e: l.e })); };
+    const hl = scan(H, W, (y, x) => y * W + x, W * .3); ink = vInk; const vl = scan(W, H, (x, y) => y * W + x, H * .25);
+    const group = (ls, tol) => { let best = []; for (const l of ls) { const m = ls.filter(q => Math.abs(q.s - l.s) < tol && Math.abs(q.e - l.e) < tol); if (m.length > best.length || (m.length === best.length && m.length && l.e - l.s > best[0].e - best[0].s)) best = m; } return best; };
+    let gh = group(hl, W * .015), gv = group(vl, H * .015);   // the grid's lines all start and end together; a stray line (a border, a flat bit of curve) doesn't
+    if (!gh.length || !gv.length) return null;
+    const med = a => a.slice().sort((p, q) => p - q)[a.length >> 1];
+    const widen = (g, all, cross, tol) => {      // an axis line runs a little past the grid (its tick marks): it still belongs if it covers the grid and sits inside it
+      const ms = med(g.map(l => l.s)), me = med(g.map(l => l.e)), cs = med(cross.map(l => l.s)) - tol, ce = med(cross.map(l => l.e)) + tol;
+      return all.filter(l => g.includes(l) || (l.s <= ms + tol && l.e >= me - tol && l.e - l.s <= (me - ms) * 1.3 && l.at >= cs && l.at <= ce)); };
+    [gh, gv] = [widen(gh, hl, gv, H * .015), widen(gv, vl, gh, W * .015)];
+    const hs = gh.map(l => l.at), vs = gv.map(l => l.at), snap = (p, ls) => { let b = p, bd = Math.max(10, (W + H) * .015); for (const q of ls) if (Math.abs(q - p) < bd) bd = Math.abs(q - p), b = q; return b; };
+    const lo = a => Math.min(...a), hi = a => Math.max(...a);   // with a grid, its outermost lines are the box; with just axes, the lines' ends are
+    const x0 = vs.length > 1 ? lo(vs) : snap(med(gh.map(l => l.s)), vs), x1 = vs.length > 1 ? hi(vs) : snap(med(gh.map(l => l.e)), vs);
+    const y0 = hs.length > 1 ? lo(hs) : snap(med(gv.map(l => l.s)), hs), y1 = hs.length > 1 ? hi(hs) : snap(med(gv.map(l => l.e)), hs);
+    if (x1 - x0 < W * .15 || y1 - y0 < H * .15) return null;
+    return { x0, y0, x1, y1, hs, vs };
+  }
+  function level() {                             // a photo held a little crooked: find the tilt that makes the grid lines most level, and turn the picture back by it
+    const { W, H, px } = P, k = Math.min(1, 600 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k), hist = new Uint32Array(256), gs = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (Math.floor(y / k) * W + Math.floor(x / k)) * 4, v = (px[o] * 299 + px[o + 1] * 587 + px[o + 2] * 114) / 1000 | 0; gs[y * w + x] = v; hist[v]++; }
+    let bg = 0; for (let v = 1; v < 256; v++) if (hist[v] > hist[bg]) bg = v;
+    const ink = []; for (let o = 0; o < w * (h - 1); o++) if (Math.abs(gs[o] - gs[o + w]) > 10) ink.push(o % w, o / w | 0);   // where it changes from light to dark going down: grid lines, the page's edge, text
+    if (ink.length < 200) return 0;
+    const score = deg => { const a = deg * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), bins = new Float64Array(Math.ceil(w + h) * 2 + 4), off = w + 2;
+      for (let n = 0; n < ink.length; n += 2) bins[Math.round(ink[n + 1] * c - ink[n] * s) + off]++; let t = 0; for (const b of bins) t += b * b; return t; };
+    let best = 0, bs = score(0);
+    for (let d = -10; d <= 10; d += .5) { const s = score(d); if (s > bs * 1.0001) bs = s, best = d; }
+    for (let d = best - .45; d <= best + .45; d += .05) { const s = score(d); if (s > bs) bs = s, best = d; }
+    if (Math.abs(best) < .15) return 0;
+    const a = best * Math.PI / 180, c = document.createElement("canvas"); c.width = W; c.height = H;   // same size, turned about the middle; the corners fill with paper colour
+    const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "rgb(" + bg + "," + bg + "," + bg + ")"; x.fillRect(0, 0, W, H);
+    x.translate(W / 2, H / 2); x.rotate(-a); x.drawImage(P.c, -W / 2, -H / 2);
+    P.c = c; P.px = x.getImageData(0, 0, W, H).data; return best;
+  }
+  function findColour(b) {                       // the curve: the most common colour inside the box that isn't paper or grid
+    const { W, px, bg } = P, bins = new Map(), near = (p, ls) => ls.some(q => Math.abs(q - p) < 2.5);
+    for (let y = Math.ceil(b.y0) + 3; y < b.y1 - 3; y++) { if (near(y, b.hs)) continue;
+      for (let x = Math.ceil(b.x0) + 3; x < b.x1 - 3; x++) { if (near(x, b.vs)) continue;
+        const o = (y * W + x) * 4, r = px[o], gg = px[o + 1], bl = px[o + 2]; if (Math.abs((r * 299 + gg * 587 + bl * 114) / 1000 - bg) < 40) continue;
+        const k = (r >> 5) << 6 | (gg >> 5) << 3 | bl >> 5, e = bins.get(k) || [0, 0, 0, 0]; e[0]++; e[1] += r; e[2] += gg; e[3] += bl; bins.set(k, e); } }
+    let best = null; for (const e of bins.values()) if (!best || e[0] > best[0]) best = e;
+    return best && best[0] > 20 ? [best[1], best[2], best[3]].map(v => Math.round(v / best[0])) : null;
+  }
+
+  // reading the axis numbers: the words left of the box and under it, lined up against the grid lines
+  async function readWords() {
+    if (!ocrWorker) throw new Error("no reader");
+    const w = await ocrWorker(); await w.setParameters({ tessedit_pageseg_mode: "11", preserve_interword_spaces: "0", tessedit_char_whitelist: "" });
+    const k = P.W < 1400 ? 2 : 1, c = document.createElement("canvas"); c.width = P.W * k; c.height = P.H * k;
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high"; x.drawImage(P.c, 0, 0, c.width, c.height);
+    const { data } = await w.recognize(c, {}, { text: true, blocks: true }), out = [];
+    const walk = n => { if (!n) return; if (n.words) for (const wd of n.words) out.push({ t: wd.text, x0: wd.bbox.x0 / k, y0: wd.bbox.y0 / k, x1: wd.bbox.x1 / k, y1: wd.bbox.y1 / k });
+      else for (const key of ["blocks", "paragraphs", "lines"]) if (n[key]) n[key].forEach(walk); };
+    if (data.words && data.words.length) walk({ words: data.words }); else walk(data);
+    return out;
+  }
+  const parseNum = t => { const s = t.replace(/[−–]/g, "-").replace(/%$/, "").replace(/^[O]$/, "0"); return /^-?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?$/.test(s) && /\d/.test(s) ? Number(s.replace(/,/g, "")) : NaN; };
+  function fitAxis(L) {                          // number = a + b * pixel, from the labels that agree with each other (a misread one is left out)
+    let best = null, bn = 0;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const p = L[i], q = L[j]; if (Math.abs(p.p - q.p) < 5 || p.v === q.v) continue;
+      const b = (q.v - p.v) / (q.p - p.p), a = p.v - b * p.p, n = L.filter(r => Math.abs(a + b * r.p - r.v) <= Math.abs(b) * 4).length; if (n > bn) bn = n, best = { a, b }; }
+    if (!best || bn < 2) return null;
+    const In = L.filter(r => Math.abs(best.a + best.b * r.p - r.v) <= Math.abs(best.b) * 4), mp = In.reduce((s, r) => s + r.p, 0) / In.length, mv = In.reduce((s, r) => s + r.v, 0) / In.length;
+    const b = In.reduce((s, r) => s + (r.p - mp) * (r.v - mv), 0) / In.reduce((s, r) => s + (r.p - mp) ** 2, 0);
+    return { a: mv - b * mp, b, n: In.length, dec: Math.max(...In.map(r => r.dec)) };
+  }
+  function readAxes(f, words) {                  // fills in the numbers, units and scan type it can work out; says what it couldn't
+    const { W, H } = P, snap = (p, ls, tol) => { let b = p, bd = tol; for (const q of ls) if (Math.abs(q - p) < bd) bd = Math.abs(q - p), b = q; return b; };
+    const nums = words.map(w => ({ ...w, v: parseNum(w.t), dec: (w.t.split(".")[1] || "").length, cx: (w.x0 + w.x1) / 2, cy: (w.y0 + w.y1) / 2 })).filter(w => isFinite(w.v));
+    const yl = nums.filter(w => w.x1 <= f.x0 + 6 && w.x1 > f.x0 - W * .2 && w.cy > f.y0 - H * .05 && w.cy < f.y1 + H * .05).map(w => ({ ...w, p: snap(w.cy - .5, f.hs, H * .015) }));
+    const xl = nums.filter(w => w.y0 >= f.y1 - 6 && w.y0 < f.y1 + H * .12 && w.cx > f.x0 - W * .05 && w.cx < f.x1 + W * .05).map(w => ({ ...w, p: snap(w.cx - .5, f.vs, W * .015) }));
+    const fx = fitAxis(xl), fy = fitAxis(yl);
+    const put = (id, F, L, p) => { const lb = L.find(r => Math.abs(r.p - p) < 1.5 && Math.abs(F.a + F.b * r.p - r.v) <= Math.abs(F.b) * 4);   // an edge on a numbered grid line takes that number exactly
+      let v = lb ? lb.v : F.a + F.b * p;
+      const vs = L.map(r => r.v).sort((a, b) => a - b), gaps = vs.slice(1).map((x, k) => x - vs[k]).filter(d => d > 0).sort((a, b) => a - b), st = gaps[gaps.length >> 1];
+      if (!lb && st && Math.abs(v - Math.round(v / st) * st) < st * .03) v = Math.round(v / st) * st;   // a hair off a round number (no label right on the edge): the round number
+      $(id).value = String(+v.toFixed(Math.min(6, F.dec + 1))); };
+    if (fx) { put("trX0", fx, xl, f.x0); put("trX1", fx, xl, f.x1); }
+    if (fy) { put("trY0", fy, yl, f.y1); put("trY1", fy, yl, f.y0); }
+    const all = words.filter(w => w.x1 <= f.x0 + 4 || w.y0 >= f.y1 - 4).map(w => w.t).join(" "), under = words.filter(w => w.y0 > f.y1 + 4).map(w => w.t).join(" ");
+    const X0 = num("trX0"), X1 = num("trX1"), Y0 = num("trY0"), Y1 = num("trY1");
+    $("trXu").value = /\bnm\b|nanomet/i.test(under) ? "nm" : /\(\s*[µμuU]\s*m\s*\)|[µμ]m\b|\bum\b|micron|\(\s*pm\s*\)/.test(under) ? "um" : /cm|wave\s*number/i.test(under) ? "cm"
+      : isFinite(X0) && isFinite(X1) && Math.max(X0, X1) <= 30 ? "um" : isFinite(X0) && X0 > X1 && X0 > 400 ? "cm" : "nm";   // no unit found: small numbers are microns, falling ones are wavenumbers
+    $("trYu").value = /\bO\.?\s?D\.?\b|optical density|absorb/i.test(all) ? "od" : isFinite(Y0) && isFinite(Y1) && Math.max(Math.abs(Y0), Math.abs(Y1)) <= 1.5 ? "frac" : "pct";
+    $("trKind").value = /reflect|\bR\s*\(\s*%|%\s*R\b/i.test(all) ? "R" : "T";
+    const above = words.filter(w => w.y1 < f.y0 - 2 && /[A-Za-z]{2}/.test(w.t)).sort((a, b) => a.y0 - b.y0);   // the title: the first line of words above the box
+    if (above.length) { const y = above[0].cy ?? (above[0].y0 + above[0].y1) / 2, line = above.filter(w => Math.abs((w.y0 + w.y1) / 2 - y) < (above[0].y1 - above[0].y0) * .6).sort((a, b) => a.x0 - b.x0);
+      const t = line.map(w => w.t).join(" ").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim(); if (t.length > 2) P.name = t.slice(0, 80); }
+    return { x: !!fx, y: !!fy };
+  }
+
+  // the picture on screen: the box, its corners, the traced line and anything rubbed out
+  function paint() {
+    if (!P || cv2.hidden) return;
+    const cw = $("trWork").clientWidth; if (!cw) return;
+    const s = Math.min(cw / P.W, innerHeight * .78 / P.H), dpr = devicePixelRatio || 1; scale = s;
+    cv2.style.width = P.W * s + "px"; cv2.style.height = P.H * s + "px";
+    if (cv2.width !== Math.round(P.W * s * dpr)) { cv2.width = Math.round(P.W * s * dpr); cv2.height = Math.round(P.H * s * dpr); }
+    cx.setTransform(s * dpr, 0, 0, s * dpr, 0, 0); cx.imageSmoothingQuality = "high"; cx.clearRect(0, 0, P.W, P.H); cx.drawImage(P.c, 0, 0);
+    if (strokes.length) { cx.globalAlpha = .45; cx.drawImage(mc, 0, 0); cx.globalAlpha = 1; }
+    if (quad) { cx.lineWidth = 1.5 / s; cx.strokeStyle = "#1e6fff"; cx.beginPath(); quad.forEach(([x, y], k) => k ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.closePath(); cx.stroke(); }
+    if (R && pts.length) { cx.lineWidth = 2 / s; cx.strokeStyle = "#ff1fc7"; cx.lineJoin = "round"; cx.beginPath(); let prev = null;
+      for (const p of pts) { const [x, y] = fwd(R.H, toU(p.x), toV(p.y)); if (prev && p.i - prev.i <= 1) cx.lineTo(x, y); else cx.moveTo(x, y); prev = p; } cx.stroke(); }
+    if (quad) quad.forEach(([x, y], k) => { cx.beginPath(); cx.arc(x, y, (k === hoverK || k === dragK ? 8 : 6) / s, 0, 7); cx.fillStyle = "#ffffffcc"; cx.fill(); cx.lineWidth = 2 / s; cx.strokeStyle = "#1e6fff"; cx.stroke(); });
+    if (dragK >= 0 && lastPt) {                  // a magnifier while a corner is dragged, so it can go exactly on the line
+      const z = 140, zoom = 5, sw = z / (s * zoom), [px_, py] = lastPt, lx = px_ * s < P.W * s / 2 ? P.W * s - z - 8 : 8;
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.imageSmoothingEnabled = false; cx.fillStyle = "#fff"; cx.fillRect(lx, 8, z, z);
+      cx.drawImage(P.c, px_ - sw / 2, py - sw / 2, sw, sw, lx, 8, z, z); cx.imageSmoothingEnabled = true;
+      cx.strokeStyle = "#1e6fff"; cx.lineWidth = 1; cx.strokeRect(lx + .5, 8.5, z - 1, z - 1); cx.beginPath(); cx.moveTo(lx + z / 2, 8); cx.lineTo(lx + z / 2, 8 + z); cx.moveTo(lx, 8 + z / 2); cx.lineTo(lx + z, 8 + z / 2); cx.stroke(); }
+  }
+  new ResizeObserver(() => paint()).observe($("trWork"));
+
+  function retrace(full) { if (!P || !quad) return; if (full) straighten(); runTrace(); paint(); report(); }
+  async function auto() {                        // find the box, its numbers and the curve, all by itself
+    if (!P || busy) return; busy = true; $("trAuto").disabled = true;
+    try {
+      for (const id of ["trX0", "trX1", "trY0", "trY1"]) $(id).value = "";
+      trSay("Finding the graph…");
+      const f = findBox(); box = f; seed = null;
+      quad = f ? [[f.x0, f.y0], [f.x1, f.y0], [f.x1, f.y1], [f.x0, f.y1]] : [[P.W * .15, P.H * .1], [P.W * .9, P.H * .1], [P.W * .9, P.H * .85], [P.W * .15, P.H * .85]];
+      col = f ? findColour(f) : null; retrace(true);
+      if (!f) return trSay("I couldn't find the graph's box (a photo at an angle, maybe). Drag the blue corners onto the box, type the numbers at the corners, then click on the curve.", true);
+      trSay("Reading the axis numbers… (the first time takes a few seconds)");
+      let got = { x: false, y: false };
+      try { got = readAxes(f, await readWords()); }
+      catch (e) { console.error(e); return trSay((location.protocol === "file:" ? "The number reader can't start from a saved file, so open this page from the website to have them read. " : "") + "Type the X and Y numbers at the box's edges.", true); }
+      report();
+      const miss = [!got.x && "X", !got.y && "Y"].filter(Boolean);
+      if (miss.length) return trSay("I couldn't read the " + miss.join(" or ") + " numbers. Type the " + miss.join(" and ") + " at the box's edges.", true);
+      trSay((P.tilt ? "Turned the picture " + Math.abs(P.tilt).toFixed(1) + "° to level it. " : "") + (pts.length ? "Done. Check that the pink line covers the curve, and the numbers and units on the right, then click Open as a scan." : "Found the box and its numbers. Now click on the curve."));
+    } finally { busy = false; $("trAuto").disabled = !P; }
+  }
+  async function load(blob) {
+    if (!blob || !/^image\//.test(blob.type)) return trSay("That isn't a picture. Use a screenshot or a photo (PNG, JPG, and so on).", true);
+    let bmp; try { bmp = await createImageBitmap(blob, { imageOrientation: "from-image" }); } catch (e) { return trSay("I couldn't open that picture.", true); }
+    const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);   // a big phone photo is brought down to a size that's quick to work with
+    const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    P = { c, W: c.width, H: c.height, px: x.getImageData(0, 0, c.width, c.height).data, bg: 255, name: blob.name ? shortName(blob.name) : "From a picture" };
+    mask = new Uint8Array(P.W * P.H); strokes = []; mc = document.createElement("canvas"); mc.width = P.W; mc.height = P.H; $("trUnerase").disabled = true;
+    col = null; seed = null; pts = []; R = null; quad = null;
+    const tilt = level(); P.tilt = tilt;
+    $("trHint").hidden = true; cv2.hidden = false; paint();
+    await auto();
+  }
+  trLoad = load;
+
+  // the mouse on the picture: drag a corner, rub out, or click on a curve
+  const at = e => { const r = cv2.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
+  const cornerAt = p => quad ? quad.findIndex(q => Math.hypot(q[0] - p[0], q[1] - p[1]) * scale < 14) : -1;
+  const brush = () => 10 / scale;
+  function rub(p) { const r = brush(), c = mc.getContext("2d"); c.fillStyle = "#ff2020"; c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fill();
+    for (let y = Math.max(0, Math.floor(p[1] - r)); y <= Math.min(P.H - 1, p[1] + r); y++) for (let x = Math.max(0, Math.floor(p[0] - r)); x <= Math.min(P.W - 1, p[0] + r); x++) if ((x - p[0]) ** 2 + (y - p[1]) ** 2 <= r * r) mask[y * P.W + x] = 1; }
+  cv2.addEventListener("pointerdown", e => {
+    if (!P || e.button !== 0) return; const p = at(e); try { cv2.setPointerCapture(e.pointerId); } catch (er) {}
+    const k = cornerAt(p); if (k >= 0) { dragK = k; lastPt = p; return paint(); }
+    if ($("trErase").checked) { rubbing = [p]; rub(p); return paint(); }
+    const { W, H, px } = P, rr = Math.max(3, Math.round(7 / scale)); let best = null, bd = -1, bp = p;   // the most inky pixel near the click (within a few screen pixels): that's the curve's colour
+    for (let y = Math.max(0, Math.round(p[1]) - rr); y <= Math.min(H - 1, Math.round(p[1]) + rr); y++) for (let x = Math.max(0, Math.round(p[0]) - rr); x <= Math.min(W - 1, Math.round(p[0]) + rr); x++) {
+      const o = (y * W + x) * 4, d = Math.abs((px[o] * 299 + px[o + 1] * 587 + px[o + 2] * 114) / 1000 - P.bg) + Math.max(px[o], px[o + 1], px[o + 2]) - Math.min(px[o], px[o + 1], px[o + 2]) - Math.hypot(x - p[0], y - p[1]) * 2;
+      if (d > bd) bd = d, best = [px[o], px[o + 1], px[o + 2]], bp = [x, y]; }
+    if (!best || bd < 25) return trSay("That's the paper. Click right on the curve.", true);
+    col = best; seed = bp; retrace(false);
+    if (pts.length) trSay("Traced the curve you clicked. Check the pink line, then click Open as a scan.");
+  });
+  cv2.addEventListener("pointermove", e => {
+    if (!P) return; const p = at(e);
+    if (dragK >= 0) { quad[dragK] = [Math.min(Math.max(p[0], 0), P.W), Math.min(Math.max(p[1], 0), P.H)]; lastPt = p; return paint(); }
+    if (rubbing) { rubbing.push(p); rub(p); return paint(); }
+    const k = cornerAt(p); if (k !== hoverK) { hoverK = k; paint(); } cv2.style.cursor = k >= 0 ? "move" : $("trErase").checked ? "cell" : "crosshair";
+    if (R) { const [u, v] = fwd(R.Hi, p[0], p[1]), x0 = num("trX0"), x1 = num("trX1"), y0 = num("trY0"), y1 = num("trY1");   // read off the graph at the pointer
+      if ([x0, x1, y0, y1].every(isFinite)) $("trRead").textContent = "Here: X " + fmtN(x0 + u * (x1 - x0)) + " " + $("trXu").selectedOptions[0].text + ", Y " + fmtN(y0 + (1 - v) * (y1 - y0)); }
+  });
+  const up = () => {
+    if (dragK >= 0) { dragK = -1; lastPt = null; seed = seed && pts.length ? seed : null; retrace(true); }
+    if (rubbing) { strokes.push(rubbing); rubbing = null; $("trUnerase").disabled = false; retrace(true); }
+  };
+  cv2.addEventListener("pointerup", up); cv2.addEventListener("pointercancel", up);
+  cv2.addEventListener("pointerleave", () => { if (hoverK >= 0) { hoverK = -1; paint(); } });
+  $("trUnerase").onclick = () => {               // take back the last rub-out
+    strokes.pop(); mask.fill(0); mc.getContext("2d").clearRect(0, 0, P.W, P.H); for (const s of strokes) s.forEach(rub);
+    $("trUnerase").disabled = !strokes.length; retrace(true); };
+  $("trErase").onchange = () => trSay($("trErase").checked ? "Rub out is on: drag over anything that isn't the curve (a label, a legend, another line). Turn it off to click on the curve again." : "");
+  $("trTol").oninput = () => retrace(false);
+  $("trSmooth").onchange = () => retrace(false);
+  for (const id of ["trX0", "trX1", "trY0", "trY1"]) $(id).addEventListener("input", report);
+  for (const id of ["trXu", "trYu", "trStep", "trKind"]) $(id).addEventListener("change", report);
+  $("trAuto").onclick = auto;
+  $("trChoose").onclick = () => $("trFile").click();
+  $("trFile").onchange = () => { load($("trFile").files[0]); $("trFile").value = ""; };
+  $("trPaste").onclick = async () => {
+    try { for (const it of await navigator.clipboard.read()) { const t = it.types.find(t => t.startsWith("image/")); if (t) return load(await it.getType(t)); } trSay("There's no picture on the clipboard. Take a screenshot first (on Windows: Win + Shift + S).", true); }
+    catch (e) { trSay("Your browser didn't allow that. Press Ctrl + V on this page instead.", true); }
+  };
+  $("trOpen").onclick = () => { const t = csvText(); if (!t) return; ingest(t, P.name + ".csv"); landing = false; showTab("data"); document.querySelector(".plotrow").scrollIntoView({ behavior: "smooth", block: "start" }); };
+  $("trOver").onclick = () => { const t = csvText(); if (!t) return; addOverlay(t, P.name + ".csv"); trSay("Added to the graph as an overlay."); };
+  $("trSave").onclick = () => { const t = csvText(); if (!t) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "text/csv" })); a.download = P.name + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 }
 
 // ---------- 11. DEMO: a short tour that plays by itself (the ▶ Watch the demo button, or open plot.html#demo) ----------
