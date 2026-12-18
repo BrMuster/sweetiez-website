@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock-up Maker</title>
+<style>
+/* Mock-up Maker: loads a real page (plot.html by default, or any page you open) and turns everything on it into objects
+   you can drag, resize, snap to a grid, rename, hide, copy, plus new buttons, labels and boxes. The page itself is never changed:
+   the layout is saved in this browser, and Changes lists every move in plain words. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #0b1016; color: #c6d4df; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; }
+.tb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; padding: 6px 10px; background: #16202d; border-bottom: 1px solid #2a3a4d; }
+.grp { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 12px; border-left: 1px solid #2a3a4d; }
+.grp:first-child { padding-left: 0; border-left: 0; }
+.tb h1 { margin: 0 4px 0 0; font-size: 14px; color: #fff; white-space: nowrap; }
+.tb .lbl { color: #8f98a0; }
+button, select, input { font: inherit; color: #c6d4df; background: #1f2d3d; border: 1px solid #2a3a4d; border-radius: 4px; padding: 3px 8px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: #1a9fff; color: #fff; }
+button:disabled { opacity: .4; cursor: default; }
+button.on { color: #fff; background: #1a9fff; border-color: #1a9fff; }
+.seg { display: inline-flex; } .seg button { border-radius: 0; } .seg button:first-child { border-radius: 4px 0 0 4px; } .seg button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
+.num { width: 4.4rem; padding: 3px 5px; }
+.chk { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: #c6d4df; }
+.chk input { accent-color: #1a9fff; margin: 0; }
+#selName { max-width: 17rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+#status { margin-left: auto; padding-left: 12px; color: #8f98a0; white-space: nowrap; }
+.stage { position: relative; flex: 1; min-height: 0; display: flex; justify-content: center; overflow: auto; background: #0b1016 repeating-linear-gradient(45deg, #ffffff05 0 10px, transparent 10px 20px); }
+#fr { flex: none; width: 100%; height: 100%; border: 0; background: #fff; }
+.open { position: absolute; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; padding: 20px; }
+.open[hidden] { display: none; }
+.open .drop { padding: 34px 44px; border: 2px dashed #2a3a4d; border-radius: 12px; background: #16202d; }
+.open.over .drop { border-color: #1a9fff; }
+.open p { margin: 0; color: #8f98a0; max-width: 34rem; }
+.open b { color: #fff; font-size: 16px; }
+#edPop { position: fixed; z-index: 10; display: flex; gap: 4px; padding: 5px; background: #16202d; border: 1px solid #1a9fff; border-radius: 6px; box-shadow: 0 8px 24px #0008; }
+#edPop[hidden] { display: none; }
+#edPop input { width: 16rem; }
+dialog { width: min(760px, 94vw); color: #c6d4df; background: #16202d; border: 1px solid #2a3a4d; border-radius: 10px; padding: 16px 18px; box-shadow: 0 16px 50px #000a; }
+dialog::backdrop { background: #0008; }
+dialog h2 { margin: 0 0 8px; font-size: 16px; color: #fff; }
+dialog textarea { width: 100%; height: 18rem; resize: vertical; color: #e6edf3; background: #0b1016; border: 1px solid #2a3a4d; border-radius: 6px; padding: 8px; font: 12.5px/1.45 Consolas, monospace; }
+dialog .row { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }
+dialog ul { margin: 0; padding-left: 18px; line-height: 1.6; } dialog kbd { padding: 0 5px; border: 1px solid #2a3a4d; border-bottom-width: 2px; border-radius: 4px; background: #0b1016; font: 12px Consolas, monospace; color: #fff; }
+#toast { position: fixed; left: 50%; bottom: 18px; translate: -50% 0; z-index: 20; padding: 7px 14px; color: #fff; background: #1a9fffee; border-radius: 6px; pointer-events: none; opacity: 0; transition: opacity .2s; }
+#toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="tb">
+  <div class="grp">
+    <h1>Mock-up Maker</h1>
+    <span class="lbl" id="pageLbl">plot.html</span>
+    <button id="openBtn" title="Open another page to mock up">Open page…</button>
+    <button id="reloadBtn" title="Load a fresh copy of the page. Your layout is kept">Reload</button>
+    <label class="lbl">Width <select id="width">
+      <option value="full">Fit window</option><option>1920</option><option>1600</option><option>1440</option><option>1366</option><option>1280</option><option>1024</option><option>800</option>
+    </select></label>
+  </div>
+  <div class="grp">
+    <div class="seg"><button id="mArr" class="on" title="Move and resize things (M)">Arrange</button><button id="mUse" title="Use the page normally: switch tabs, load a scan… (M)">Use</button></div>
+  </div>
+  <div class="grp">
+    <label class="lbl">Grid <select id="grid"><option value="0">Off</option><option>4</option><option>5</option><option>8</option><option selected>10</option><option>12</option><option>16</option><option>20</option><option>24</option><option>25</option><option>32</option><option>40</option><option>50</option></select></label>
+    <label class="chk"><input type="checkbox" id="showGrid" checked> Show (G)</label>
+    <label class="chk"><input type="checkbox" id="snap" checked> Snap (S)</label>
+  </div>
+  <div class="grp">
+    <span id="selName" class="lbl">Click anything on the page</span>
+    <label class="lbl">X <input class="num" id="fX" type="number" step="1" disabled></label>
+    <label class="lbl">Y <input class="num" id="fY" type="number" step="1" disabled></label>
+    <label class="lbl">W <input class="num" id="fW" type="number" step="1" min="4" disabled></label>
+    <label class="lbl">H <input class="num" id="fH" type="number" step="1" min="4" disabled></label>
+    <button id="parentBtn" title="Select the thing this sits inside, so you can move the whole group ([)" disabled>Parent</button>
+    <button id="textBtn" title="Change its words (Enter, or double-click it)" disabled>Rename</button>
+    <button id="dupBtn" title="Copy it (Ctrl+D)" disabled>Duplicate</button>
+    <button id="hideBtn" title="Hide or show it (Delete)" disabled>Hide</button>
+    <button id="resetBtn" title="Put it back where it was" disabled>Reset</button>
+  </div>
+  <div class="grp">
+    <span class="lbl">Add</span>
+    <button id="addButton">Button</button><button id="addLabel">Label</button><button id="addBox">Box</button>
+  </div>
+  <div class="grp">
+    <button id="undoBtn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+    <button id="redoBtn" title="Redo (Ctrl+Y)" disabled>Redo</button>
+    <button id="chgBtn" title="Every change in plain words, ready to copy">Changes</button>
+    <button id="expBtn" title="Save the layout as a file">Export</button>
+    <button id="impBtn" title="Load a layout file">Import</button>
+    <button id="clearBtn" title="Put everything back the way the page was">Reset all</button>
+    <button id="helpBtn" title="How it works">?</button>
+  </div>
+  <span id="status"></span>
+</div>
+<div class="stage" id="stage">
+  <iframe id="fr" title="The page being mocked up"></iframe>
+  <div class="open" id="openScr" hidden>
+    <div class="drop">
+      <b>Open the page to mock up</b>
+      <p style="margin:10px 0 14px">Pick an HTML page, for example <b style="font-size:13px">website\plot.html</b>, or drop it here. It opens inside this window, and nothing in the file is changed.</p>
+      <button id="openBtn2">Open page…</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="fileIn" accept=".html,.htm" hidden>
+<input type="file" id="impIn" accept=".json" hidden>
+<div id="edPop" hidden><input id="edIn" type="text" aria-label="New words"><button id="edOk">OK</button></div>
+<div id="toast"></div>
+
+<dialog id="chgDlg">
+  <h2>Changes</h2>
+  <textarea id="chgText" readonly></textarea>
+  <div class="row"><button id="chgCopy">Copy</button><button id="chgClose">Close</button></div>
+</dialog>
+<dialog id="helpDlg">
+  <h2>How Mock-up Maker works</h2>
+  <ul>
+    <li><b>Arrange</b>: click anything to select it, then drag it. Drag the white squares to resize. Everything snaps to the grid.</li>
+    <li><b>Use</b>: the page works normally, so you can switch tabs, load a scan or open a panel. Then go back to Arrange to move what's showing. Press <kbd>M</kbd> to switch.</li>
+    <li>Clicking picks the smallest thing under the mouse. <b>Parent</b> or <kbd>[</kbd> selects what it sits inside, such as a whole card or a row of buttons. <kbd>Alt</kbd>+click does the same in one go.</li>
+    <li><kbd>Shift</kbd>+click adds to the selection, and the selected things move together.</li>
+    <li>Arrow keys nudge by one grid step. Hold <kbd>Shift</kbd> for 5 steps, or <kbd>Alt</kbd> for 1 pixel.</li>
+    <li>Double-click or <kbd>Enter</kbd> changes the words. <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates, <kbd>Delete</kbd> hides (hidden things show faintly while you arrange). <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes.</li>
+    <li><b>Add</b> puts a new button, label or box in the middle of the screen. They take on the page's own look and theme.</li>
+    <li>The layout saves itself in this browser for each page. <b>Export</b> saves it as a file, and <b>Changes</b> lists every move in plain words, ready to paste to Claude to build for real.</li>
+  </ul>
+  <div class="row"><button id="helpClose">Got it</button></div>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const fr = $("fr");
+let W = null, D = null;                    // the page's window and document (it runs in the frame)
+let pageName = new URLSearchParams(location.search).get("page") || "plot.html", pageHtml = null;
+let mode = "arrange", grid = 10, showGrid = true, snapOn = true;
+let state = { items: {}, adds: [] };       // items: page path -> { dx, dy, w, h, ow, oh, hid, text, ti }; adds: new things and copies
+let sel = [], hov = null, drag = null, rsz = null;
+const undoS = [], redoS = [];
+const orig = new Map(), origText = new Map();   // what each touched element had before, to put it back
+const PROPS = ["translate", "position", "left", "top", "margin", "width", "height", "box-sizing", "display", "z-index"];
+const KEY = () => "mockup:" + pageName;
+let toastT = 0;
+const say = t => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), 2600); };
+
+// ---------- Loading the page ----------
+async function boot(){
+  try { const r = await fetch(pageName, { cache: "no-store" }); if (!r.ok) throw 0; loadHtml(await r.text()); }
+  catch (e) { $("openScr").hidden = false; }      // opened straight from a folder: the browser won't read files by itself, so pick it
+}
+function loadHtml(html){ pageHtml = html; $("openScr").hidden = true; $("pageLbl").textContent = pageName; fr.srcdoc = html; }
+fr.addEventListener("load", () => {
+  let d; try { d = fr.contentDocument; } catch (e) { return; }
+  if (!d || d.URL !== "about:srcdoc" || !d.body) return;   // a link that left the page: ignore it
+  W = fr.contentWindow; D = d; setup();
+  setTimeout(() => { loadSaved(); rebuild(); setMode(mode); }, 450);   // the page builds itself first
+});
+const openFile = f => { if (!f) return; const rd = new FileReader(); rd.onload = () => { pageName = f.name; undoS.length = redoS.length = 0; sel = []; loadHtml(String(rd.result)); }; rd.readAsText(f); };
+$("openBtn").onclick = $("openBtn2").onclick = () => $("fileIn").click();
+$("fileIn").onchange = e => { openFile(e.target.files[0]); e.target.value = ""; };
+$("reloadBtn").onclick = () => { if (pageHtml) { sel = []; fr.srcdoc = pageHtml; } else boot(); };
+const scr = $("openScr");
+["dragover", "dragenter"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); scr.classList.add("over"); }));
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) scr.classList.remove("over"); });
+document.addEventListener("drop", e => { e.preventDefault(); scr.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f && /\.html?$/i.test(f.name)) openFile(f); });
+
+// ---------- Inside the page: a style sheet, the overlay layer, the grid, and the event guard ----------
+let layer, gridEl;
+function setup(){
+  D.documentElement.classList.remove("insuite");      // plot.html notices it's in a frame and goes into Thin Film Suite mode; show it as it really looks
+  const st = D.createElement("style"); st.setAttribute("data-mk", "style");
+  st.textContent = `
+    html.mk-arr, html.mk-arr * { cursor: move !important; user-select: none !important; }
+    [data-mk-hid] { visibility: hidden !important; }
+    html.mk-arr [data-mk-hid] { visibility: visible !important; opacity: .25 !important; outline: 1px dashed #ff4fa3 !important; }
+    [data-mk=layer] { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2147483647; pointer-events: none; }
+    [data-mk=grid] { position: absolute; left: 0; top: 0; z-index: 2147483646; pointer-events: none; }
+    .mk-box { position: absolute; box-sizing: border-box; pointer-events: none; }
+    .mk-hov { outline: 1px dashed #1a9fff; }
+    .mk-sel { outline: 2px solid #1a9fff; outline-offset: 0; }
+    .mk-sel2 { outline: 2px solid #7fc4ff; }
+    .mk-h { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: #fff; border: 2px solid #1a9fff; box-sizing: border-box; pointer-events: auto; }
+    html.mk-arr .mk-h[data-d=n], html.mk-arr .mk-h[data-d=s] { cursor: ns-resize !important; }
+    html.mk-arr .mk-h[data-d=e], html.mk-arr .mk-h[data-d=w] { cursor: ew-resize !important; }
+    html.mk-arr .mk-h[data-d=nw], html.mk-arr .mk-h[data-d=se] { cursor: nwse-resize !important; }
+    html.mk-arr .mk-h[data-d=ne], html.mk-arr .mk-h[data-d=sw] { cursor: nesw-resize !important; }
+    .mk-tag { position: absolute; padding: 2px 6px; font: 11px/1.3 "Segoe UI", sans-serif; color: #fff; background: #1a9fff; border-radius: 3px; white-space: nowrap; letter-spacing: 0; text-transform: none; }`;
+  D.head.append(st);
+  gridEl = D.createElement("div"); gridEl.setAttribute("data-mk", "grid");
+  layer = D.createElement("div"); layer.setAttribute("data-mk", "layer");
+  D.documentElement.append(gridEl, layer);
+  ["pointerdown", "pointerup", "pointermove", "pointerover", "pointerout", "pointerenter", "pointerleave", "pointercancel",
+   "mousedown", "mouseup", "mousemove", "mouseover", "mouseout", "mouseenter", "mouseleave", "click", "dblclick", "auxclick",
+   "contextmenu", "dragstart", "touchstart", "touchmove", "touchend", "wheel", "keydown", "keyup", "keypress"]
+    .forEach(t => W.addEventListener(t, guard, { capture: true, passive: false }));
+  W.addEventListener("resize", soon);
+  try { new W.ResizeObserver(soon).observe(D.body); } catch (e) {}
+}
+let soonT = 0;
+function soon(){ clearTimeout(soonT); soonT = setTimeout(() => { if (!drag && !rsz) rebuild(); }, 160); }   // the page changed size: put lifted things back on their spots
+
+// While arranging, the page never sees the mouse or keys: clicks select, drags move
+function guard(e){
+  if (mode !== "arrange"){ if (e.type === "keydown") useKey(e); return; }
+  const t = e.type;
+  if (t.startsWith("key")){ if (t === "keydown") onKey(e, true); e.stopImmediatePropagation(); return; }
+  e.stopImmediatePropagation();
+  if (t === "wheel") return;                                     // the page still scrolls
+  if (t === "pointerdown") down(e);
+  else if (t === "pointermove") move(e);
+  else if (t === "pointerup" || t === "pointercancel") up(e);
+  else if (t === "dblclick"){ const el = pick(e.target, false); if (el){ sel = [el]; refresh(); editText(); } }
+  else if (t === "pointerleave" && e.target === D.documentElement){ hov = null; refresh(); }
+  if (/^(mousedown|click|contextmenu|dragstart|auxclick|touchstart|dblclick)$/.test(t) && e.cancelable) e.preventDefault();
+}
+
+// ---------- Finding things ----------
+const kids = p => [...p.children].filter(c => !c.hasAttribute("data-mk"));
+function pathOf(el){
+  const steps = []; let e = el;
+  while (e && e !== D.body && e !== D.documentElement){
+    if (e.id && D.querySelectorAll("#" + CSS.escape(e.id)).length === 1){ steps.unshift("#" + e.id); return steps.join("/"); }
+    steps.unshift(kids(e.parentElement).indexOf(e)); e = e.parentElement;
+  }
+  steps.unshift("body"); return steps.join("/");
+}
+function resolve(path){
+  const s = path.split("/"); let e = s[0] === "body" ? D.body : D.getElementById(s[0].slice(1));
+  for (const i of s.slice(1)){ if (!e) return null; e = kids(e)[+i]; }
+  return e || null;
+}
+const OBJ_UI = "button,a,label,select,summary,.tab", OBJ_LEAF = "input,textarea,canvas,img,svg,video,h1,h2,h3,h4,h5,h6,p,li,legend,th,td,span,small,b,strong,em,i,code,pre";
+function pick(t, up){
+  if (!t || t.nodeType !== 1 || t.closest("[data-mk=layer]")) return null;
+  let el = t.closest("[data-mk=add]") || t.closest(OBJ_UI) || t.closest(OBJ_LEAF) || t;
+  if (up) el = climb(el);
+  return el === D.body || el === D.documentElement ? null : el;
+}
+const climb = el => { if (el.getAttribute("data-mk") === "add") return el; const p = el.parentElement; return !p || p === D.body || p === D.documentElement ? el : p; };
+const rectOf = el => { const r = el.getBoundingClientRect(); return { l: r.left + W.scrollX, t: r.top + W.scrollY, w: r.width, h: r.height }; };
+const isAdd = el => el.getAttribute("data-mk") === "add";
+function describe(el){
+  if (!el) return "?";
+  const tag = el.tagName.toLowerCase(), id = el.id ? "#" + el.id : el.classList[0] ? "." + el.classList[0] : "";
+  const txt = (el.getAttribute("placeholder") || el.textContent || "").replace(/\s+/g, " ").trim();
+  if (txt && txt.length <= 34) return `${tag}${id} “${txt}”`;
+  const hd = el.querySelector && el.querySelector("h1,h2,h3,h4,legend,b,strong");
+  const ht = hd && hd.textContent.replace(/\s+/g, " ").trim();
+  return ht ? `${tag}${id} (“${ht.slice(0, 30)}”)` : `${tag}${id}${txt ? " “" + txt.slice(0, 26) + "…”" : ""}`;
+}
+function entryOf(el){
+  if (isAdd(el)) return state.adds.find(a => a.id === el.getAttribute("data-mk-id"));
+  const p = el.__mkPath || (el.__mkPath = pathOf(el));
+  return state.items[p] || (state.items[p] = { dx: 0, dy: 0 });
+}
+
+// ---------- Changing things ----------
+function touch(el){
+  if (orig.has(el)) return;
+  orig.set(el, Object.fromEntries(PROPS.map(p => [p, el.style.getPropertyValue(p)])));
+  if (W.getComputedStyle(el).display === "inline") el.style.display = "inline-block";   // plain inline words can't be moved, a block can
+}
+function setTr(el, dx, dy){
+  const e = entryOf(el); if (!e) return;
+  touch(el); e.dx = Math.round(dx * 100) / 100; e.dy = Math.round(dy * 100) / 100;   // not whole pixels: a snapped edge lands exactly on its grid line
+  el.style.translate = e.dx || e.dy ? `${e.dx}px ${e.dy}px` : "";
+}
+const canSize = el => isAdd(el) || (!/^(table-|contents|none)/.test(W.getComputedStyle(el).display) && el.getClientRects().length > 0);
+// To resize something without pushing its neighbours around, it is lifted out of the flow and an empty stand-in keeps its spot
+function lift(el, e){
+  if (el.__mkPh || isAdd(el)) return true;
+  if (!canSize(el)) return false;
+  const cs = W.getComputedStyle(el); touch(el);
+  el.style.translate = "";
+  const r = rectOf(el), ph = D.createElement("div");
+  ph.setAttribute("data-mk", "ph");
+  ph.style.cssText = `display:${/inline/.test(cs.display) ? "inline-block" : "block"};width:${r.w}px;height:${r.h}px;margin:${cs.marginTop} ${cs.marginRight} ${cs.marginBottom} ${cs.marginLeft};
+    flex:none;grid-area:${cs.gridArea};align-self:${cs.alignSelf};justify-self:${cs.justifySelf};vertical-align:${cs.verticalAlign};float:${cs.float};order:${cs.order};visibility:hidden;pointer-events:none;box-sizing:border-box`;
+  el.before(ph); el.__mkPh = ph;
+  if (e.ow == null){ e.ow = Math.round(r.w); e.oh = Math.round(r.h); }
+  Object.assign(el.style, { position: cs.position === "fixed" ? "fixed" : "absolute", left: "0px", top: "0px", margin: "0px", boxSizing: "border-box", width: r.w + "px", height: r.h + "px" });
+  const m = rectOf(el); el.style.left = (r.l - m.l) + "px"; el.style.top = (r.t - m.t) + "px";
+  el.style.translate = e.dx || e.dy ? `${e.dx}px ${e.dy}px` : "";
+  return true;
+}
+function setSize(el, w, h){
+  const e = entryOf(el); if (!e || !lift(el, e)) return false;
+  e.w = Math.max(4, Math.round(w)); e.h = Math.max(4, Math.round(h));
+  el.style.width = e.w + "px"; el.style.height = e.h + "px"; return true;
+}
+// words: the longest piece of text inside it (so an icon next to the words stays), or an input's hint text
+const textNodes = el => { const out = [], tw = D.createTreeWalker(el, 4); let n; while ((n = tw.nextNode())) if (n.data.trim() && !/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) out.push(n); return out; };
+const isField = el => /^(INPUT|TEXTAREA)$/.test(el.tagName);
+const noWords = el => /^(SELECT|CANVAS|IMG|VIDEO|IFRAME)$/.test(el.tagName) || el instanceof W.SVGElement;
+function textIndex(el){ const ns = textNodes(el); let best = 0; ns.forEach((n, i) => { if (n.data.trim().length > ns[best].data.trim().length) best = i; }); return best; }
+function getText(el, e){
+  if (isField(el)) return el.getAttribute("placeholder") || "";
+  const ns = textNodes(el); if (!ns.length) return "";
+  return ns[e && e.ti != null ? e.ti : textIndex(el)]?.data.trim() || "";
+}
+function setText(el, e){
+  if (isField(el)){ if (!origText.has(el)) origText.set(el, { ph: el.getAttribute("placeholder") }); el.setAttribute("placeholder", e.text); return; }
+  let ns = textNodes(el);
+  if (!ns.length){ const n = D.createTextNode(""); el.append(n); ns = [n]; if (!origText.has(el)) origText.set(el, { node: n, made: true }); }
+  const n = ns[e.ti] || ns[0];
+  if (!origText.has(el)) origText.set(el, { node: n, data: n.data });
+  const lead = n.data.match(/^\s*/)[0], trail = n.data.match(/\s*$/)[0];
+  n.data = lead + e.text + trail;
+}
+
+// New things and copies
+function makeAdd(a){
+  let el;
+  if (a.kind === "dup"){
+    const src = resolve(a.src); if (!src) return null;
+    el = src.cloneNode(true);
+    [el, ...el.querySelectorAll("*")].forEach(n => { n.removeAttribute("id"); n.removeAttribute("data-mk-hid"); if (n.name && /^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) n.removeAttribute("name"); });
+    el.querySelectorAll("[data-mk]").forEach(n => n.remove());
+    const sc = [src, ...src.querySelectorAll("canvas")].filter(c => c.tagName === "CANVAS"), cc = [el, ...el.querySelectorAll("canvas")].filter(c => c.tagName === "CANVAS");
+    src.after(el);
+    cc.forEach((c, i) => { try { c.getContext("2d").drawImage(sc[i], 0, 0); } catch (err) {} });   // a copied graph keeps its picture
+  } else {
+    el = D.createElement(a.type === "button" ? "button" : a.type === "label" ? "span" : "div");
+    if (a.type === "button"){ el.type = "button"; el.textContent = "Button"; }
+    if (a.type === "label"){ el.textContent = "Label"; el.style.fontWeight = "600"; }
+    if (a.type === "box") el.style.cssText = "border:2px dashed currentColor;border-radius:8px;opacity:.75;display:grid;place-items:center";
+    D.body.append(el);
+  }
+  el.setAttribute("data-mk", "add"); el.setAttribute("data-mk-id", a.id);
+  if (a.text != null) setText(el, a);
+  Object.assign(el.style, { position: "absolute", margin: "0px", boxSizing: "border-box", left: "0px", top: "0px", translate: "", zIndex: "50" });
+  if (a.w == null){ const r0 = rectOf(el); a.w = Math.round(r0.w); a.h = Math.round(r0.h); }
+  el.style.width = a.w + "px"; el.style.height = a.h + "px";
+  const m = rectOf(el); el.style.left = (a.l - m.l) + "px"; el.style.top = (a.t - m.t) + "px";
+  el.style.translate = a.dx || a.dy ? `${a.dx}px ${a.dy}px` : "";
+  if (a.hid) el.setAttribute("data-mk-hid", "");
+  return el;
+}
+
+// Put the page back the way it was, then lay every saved change on again
+function clearAll(){
+  D.querySelectorAll("[data-mk=add],[data-mk=ph]").forEach(n => n.remove());
+  for (const [el, o] of orig){ for (const p of PROPS) o[p] ? el.style.setProperty(p, o[p]) : el.style.removeProperty(p); el.__mkPh = null; }
+  orig.clear();
+  for (const [el, o] of origText){ if ("ph" in o){ o.ph == null ? el.removeAttribute("placeholder") : el.setAttribute("placeholder", o.ph); } else if (o.made) o.node.remove(); else o.node.data = o.data; }
+  origText.clear();
+  D.querySelectorAll("[data-mk-hid]").forEach(n => n.removeAttribute("data-mk-hid"));
+}
+let missing = 0;
+function rebuild(){
+  if (!D) return;
+  const keepSel = sel.map(el => isAdd(el) ? { add: el.getAttribute("data-mk-id") } : { el });
+  clearAll(); missing = 0;
+  const res = Object.entries(state.items).map(([p, e]) => { const el = resolve(p); if (el) el.__mkPath = p; else missing++; return [el, e]; }).filter(x => x[0]);
+  for (const [el, e] of res) if (e.text != null) setText(el, e);
+  for (const [el, e] of res) if (e.w != null && lift(el, e)){ el.style.width = e.w + "px"; el.style.height = e.h + "px"; }
+  for (const [el, e] of res){ if (e.dx || e.dy) setTr(el, e.dx, e.dy); if (e.hid){ touch(el); el.setAttribute("data-mk-hid", ""); } }
+  for (const a of state.adds) makeAdd(a);
+  sel = keepSel.map(k => k.add ? D.querySelector(`[data-mk-id="${k.add}"]`) : k.el).filter(el => el && el.isConnected);
+  refresh(); status();
+}
+
+// ---------- Saving, undo ----------
+const snap = () => JSON.stringify(state);
+function tidy(){ for (const [p, e] of Object.entries(state.items)) if (!e.dx && !e.dy && e.w == null && !e.hid && e.text == null) delete state.items[p]; }
+function save(){ tidy(); try { localStorage.setItem(KEY(), JSON.stringify({ v: 1, grid, items: state.items, adds: state.adds })); } catch (e) {} status(); }
+function loadSaved(){
+  let s = null; try { s = JSON.parse(localStorage.getItem(KEY()) || "null"); } catch (e) {}
+  state = { items: (s && s.items) || {}, adds: (s && s.adds) || [] };
+  if (s && s.grid != null){ grid = +s.grid; $("grid").value = String(grid); }
+}
+let lastPush = { t: 0, kind: "" };
+function pushUndo(s = snap(), kind = ""){
+  const now = Date.now();
+  if (kind && kind === lastPush.kind && now - lastPush.t < 700){ lastPush.t = now; return; }   // a run of arrow-key nudges undoes in one go
+  lastPush = { t: now, kind }; undoS.push(s); if (undoS.length > 300) undoS.shift(); redoS.length = 0; btns();
+}
+function undo(){ if (!undoS.length) return; redoS.push(snap()); state = JSON.parse(undoS.pop()); lastPush.kind = ""; rebuild(); save(); btns(); }
+function redo(){ if (!redoS.length) return; undoS.push(snap()); state = JSON.parse(redoS.pop()); lastPush.kind = ""; rebuild(); save(); btns(); }
+function btns(){ $("undoBtn").disabled = !undoS.length; $("redoBtn").disabled = !redoS.length; }
+function status(){
+  const n = Object.keys(state.items).length + state.adds.length;
+  $("status").textContent = (n ? `${n} change${n === 1 ? "" : "s"} · saved in this browser` : "No changes yet") + (missing ? ` · ${missing} not on screen` : "");
+  $("status").title = missing ? "Some changes are for things that aren't showing right now (another tab, or a panel that's closed). Switch to Use, open them, and come back." : "";
+}
+
+// ---------- The overlay: grid, hover, selection, handles ----------
+const sn = v => snapOn && grid >= 2 ? Math.round(v / grid) * grid : Math.round(v);
+function refresh(){
+  if (!D || !layer) return;
+  layer.textContent = "";
+  const arr = mode === "arrange";
+  gridEl.style.display = "none";
+  if (arr && showGrid && grid >= 4){
+    const c1 = "rgba(26,159,255,.13)", c2 = "rgba(26,159,255,.3)", g = grid, G = grid * 5;
+    Object.assign(gridEl.style, { display: "block", width: D.documentElement.scrollWidth + "px", height: D.documentElement.scrollHeight + "px",
+      backgroundImage: `linear-gradient(to right,${c2} 1px,transparent 1px),linear-gradient(to bottom,${c2} 1px,transparent 1px),linear-gradient(to right,${c1} 1px,transparent 1px),linear-gradient(to bottom,${c1} 1px,transparent 1px)`,
+      backgroundSize: `${G}px ${G}px,${G}px ${G}px,${g}px ${g}px,${g}px ${g}px` });
+  }
+  sel = sel.filter(el => el.isConnected);
+  if (arr){
+    const box = (r, cls) => { const b = D.createElement("div"); b.className = "mk-box " + cls; Object.assign(b.style, { left: r.l + "px", top: r.t + "px", width: r.w + "px", height: r.h + "px" }); layer.append(b); return b; };
+    if (hov && hov.isConnected && !sel.includes(hov) && !drag && !rsz) box(rectOf(hov), "mk-hov");
+    sel.forEach((el, i) => {
+      const r = rectOf(el); box(r, i ? "mk-sel2" : "mk-sel");
+      if (i) return;
+      if (sel.length === 1 && canSize(el)) for (const [d, x, y] of [["nw", 0, 0], ["n", .5, 0], ["ne", 1, 0], ["e", 1, .5], ["se", 1, 1], ["s", .5, 1], ["sw", 0, 1], ["w", 0, .5]]){
+        const h = D.createElement("div"); h.className = "mk-h"; h.dataset.d = d; h.style.left = (r.l + r.w * x) + "px"; h.style.top = (r.t + r.h * y) + "px"; layer.append(h);
+      }
+      const tg = D.createElement("div"); tg.className = "mk-tag";
+      tg.textContent = `${Math.round(r.w)} × ${Math.round(r.h)}  at ${Math.round(r.l)}, ${Math.round(r.t)}` + (sel.length > 1 ? `  (+${sel.length - 1} more)` : "");
+      tg.style.left = r.l + "px"; tg.style.top = (r.t - W.scrollY > 24 ? r.t - 21 : r.t + r.h + 4) + "px"; layer.append(tg);
+    });
+  }
+  fields();
+}
+function fields(){
+  const el = sel[0], on = !!el && mode === "arrange";
+  ["fX", "fY", "fW", "fH", "parentBtn", "dupBtn", "hideBtn", "resetBtn", "textBtn"].forEach(id => $(id).disabled = !on);
+  if (!on){ $("selName").textContent = mode === "arrange" ? "Click anything on the page" : "Using the page: press M to arrange"; ["fX", "fY", "fW", "fH"].forEach(id => $(id).value = ""); return; }
+  const r = rectOf(el), e = entryOf(el);
+  $("selName").textContent = describe(el) + (sel.length > 1 ? `  +${sel.length - 1}` : ""); $("selName").title = describe(el);
+  const ae = document.activeElement;
+  [["fX", r.l], ["fY", r.t], ["fW", r.w], ["fH", r.h]].forEach(([id, v]) => { if (ae !== $(id)) $(id).value = Math.round(v); });
+  $("fW").disabled = $("fH").disabled = !canSize(el);
+  $("hideBtn").textContent = e && e.hid ? "Show" : "Hide";
+  $("textBtn").disabled = noWords(el);
+  $("parentBtn").disabled = isAdd(el) || climb(el) === el;
+}
+
+// ---------- Mouse ----------
+function down(e){
+  if (e.button !== 0){ return; }
+  if (edOpen()) closeEd(true);
+  const h = e.target.closest && e.target.closest(".mk-h");
+  if (h && sel[0]){
+    const el = sel[0], s0 = snap(), en = entryOf(el);
+    rsz = { el, d: h.dataset.d, x0: e.clientX, y0: e.clientY, sx: W.scrollX, sy: W.scrollY, s0, pushed: false, en0: { dx: en.dx || 0, dy: en.dy || 0 } };
+    try { h.setPointerCapture(e.pointerId); } catch (err) {}
+    return;
+  }
+  const el = pick(e.target, e.altKey);
+  if (!el){ sel = []; refresh(); return; }
+  if (e.shiftKey){ sel = sel.includes(el) ? sel.filter(x => x !== el) : [...sel, el]; refresh(); return; }
+  if (!sel.includes(el)) sel = [el]; else sel = [el, ...sel.filter(x => x !== el)];
+  drag = { x0: e.clientX, y0: e.clientY, sx: W.scrollX, sy: W.scrollY, s0: snap(), moved: false,
+           items: sel.map(x => { const en = entryOf(x); return { el: x, r: rectOf(x), dx: en.dx || 0, dy: en.dy || 0 }; }) };
+  try { e.target.setPointerCapture(e.pointerId); } catch (err) {}
+  refresh();
+}
+function move(e){
+  if (rsz){
+    const { el, d, en0 } = rsz;
+    if (!rsz.pushed){ pushUndo(rsz.s0); rsz.pushed = true; if (!lift(el, entryOf(el))){ rsz = null; return; } rsz.r = rectOf(el); }
+    const mx = e.clientX - rsz.x0 + (W.scrollX - rsz.sx), my = e.clientY - rsz.y0 + (W.scrollY - rsz.sy), r = rsz.r;
+    let L = r.l, T = r.t, R = r.l + r.w, B = r.t + r.h;
+    if (d.includes("w")) L = Math.min(sn(r.l + mx), R - 4); if (d.includes("e")) R = Math.max(sn(R + mx), L + 4);
+    if (d.includes("n")) T = Math.min(sn(r.t + my), B - 4); if (d.includes("s")) B = Math.max(sn(B + my), T + 4);
+    setSize(el, R - L, B - T); setTr(el, en0.dx + (L - r.l), en0.dy + (T - r.t));
+    refresh(); return;
+  }
+  if (drag){
+    let mx = e.clientX - drag.x0 + (W.scrollX - drag.sx), my = e.clientY - drag.y0 + (W.scrollY - drag.sy);
+    if (!drag.moved){ if (Math.hypot(mx, my) < 3) return; drag.moved = true; pushUndo(drag.s0); }
+    const p = drag.items[0];
+    mx = sn(p.r.l + mx) - p.r.l; my = sn(p.r.t + my) - p.r.t;        // the first one snaps to the grid, the rest keep their spacing
+    drag.items.forEach(it => setTr(it.el, it.dx + mx, it.dy + my));
+    refresh(); return;
+  }
+  const h = pick(e.target, e.altKey);
+  if (h !== hov){ hov = h; refresh(); }
+}
+function up(){
+  if (rsz){ if (rsz.pushed) save(); rsz = null; refresh(); }
+  if (drag){ if (drag.moved) save(); drag = null; refresh(); }
+}
+
+// ---------- Commands ----------
+function nudge(dx, dy){
+  if (!sel.length) return; pushUndo(snap(), "nudge");
+  sel.forEach(el => { const e = entryOf(el); setTr(el, (e.dx || 0) + dx, (e.dy || 0) + dy); });
+  save(); refresh();
+}
+function toggleHide(){
+  if (!sel.length) return; pushUndo();
+  const to = !entryOf(sel[0]).hid;
+  sel.forEach(el => { const e = entryOf(el); e.hid = to; if (to){ touch(el); el.setAttribute("data-mk-hid", ""); } else { e.hid = undefined; el.removeAttribute("data-mk-hid"); } });
+  save(); refresh(); say(to ? "Hidden. It shows faintly while you arrange." : "Showing again.");
+}
+function duplicate(){
+  if (!sel.length) return; pushUndo();
+  const made = [], off = grid >= 4 && snapOn ? grid * 2 : 20;
+  sel.forEach(el => {
+    const r = rectOf(el), src = isAdd(el) ? state.adds.find(a => a.id === el.getAttribute("data-mk-id")) : null;
+    const a = { id: "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), l: r.l + off, t: r.t + off, w: Math.round(r.w), h: Math.round(r.h), dx: 0, dy: 0 };
+    if (src){ Object.assign(a, { kind: src.kind, src: src.src, type: src.type, text: src.text, ti: src.ti }); }
+    else { a.kind = "dup"; a.src = el.__mkPath || pathOf(el); }
+    state.adds.push(a); const ne = makeAdd(a); if (ne) made.push(ne);
+  });
+  sel = made; save(); refresh(); say(made.length > 1 ? `${made.length} copies made` : "Copy made");
+}
+function addNew(type){
+  if (!D) return; if (mode !== "arrange") setMode("arrange");
+  pushUndo();
+  const a = { id: "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: "new", type, dx: 0, dy: 0,
+              l: sn(W.scrollX + W.innerWidth / 2 - 60), t: sn(W.scrollY + W.innerHeight / 2 - 20) };
+  if (type === "box"){ a.w = sn(240) || 240; a.h = sn(120) || 120; }
+  const step = grid >= 4 && snapOn ? grid * 2 : 20;
+  while (state.adds.some(b => b.kind === "new" && Math.abs(b.l + (b.dx || 0) - a.l) < 2 && Math.abs(b.t + (b.dy || 0) - a.t) < 2)){ a.l += step; a.t += step; }   // never right on top of the last one
+  state.adds.push(a); const el = makeAdd(a);
+  sel = el ? [el] : []; save(); refresh();
+}
+function resetSel(){
+  if (!sel.length) return; pushUndo();
+  sel.forEach(el => { if (isAdd(el)) state.adds = state.adds.filter(a => a.id !== el.getAttribute("data-mk-id")); else delete state.items[el.__mkPath || pathOf(el)]; });
+  sel = sel.filter(el => !isAdd(el)); rebuild(); save();
+}
+function parentSel(){ if (!sel[0]) return; const p = climb(sel[0]); if (p !== sel[0]){ sel = [p]; refresh(); } }
+function resetAll(){
+  if (!Object.keys(state.items).length && !state.adds.length) return;
+  if (!confirm("Put everything back the way the page was? (Undo can still bring it back.)")) return;
+  pushUndo(); state = { items: {}, adds: [] }; sel = []; rebuild(); save();
+}
+function setField(id){
+  const el = sel[0]; if (!el) return; const v = +$(id).value; if (!isFinite(v)) return;
+  pushUndo(); const r = rectOf(el), e = entryOf(el);
+  if (id === "fX") setTr(el, (e.dx || 0) + v - r.l, e.dy || 0);
+  else if (id === "fY") setTr(el, e.dx || 0, (e.dy || 0) + v - r.t);
+  else if (id === "fW") setSize(el, v, r.h); else setSize(el, r.w, v);
+  save(); refresh();
+}
+
+// Changing the words: a small box right on top of it
+let edEl = null;
+const edOpen = () => !$("edPop").hidden;
+function editText(){
+  const el = sel[0]; if (!el || noWords(el)) return;
+  edEl = el; const e = entryOf(el);
+  const fr0 = fr.getBoundingClientRect(), r = el.getBoundingClientRect(), pop = $("edPop");
+  $("edIn").value = getText(el, e);
+  pop.hidden = false;
+  pop.style.left = Math.max(4, Math.min(innerWidth - pop.offsetWidth - 4, fr0.left + r.left)) + "px";
+  pop.style.top = Math.max(4, Math.min(innerHeight - pop.offsetHeight - 4, fr0.top + r.bottom + 6)) + "px";
+  $("edIn").focus(); $("edIn").select();
+}
+function closeEd(ok){
+  const pop = $("edPop"); if (pop.hidden) return; pop.hidden = true;
+  const el = edEl; edEl = null; if (!ok || !el || !el.isConnected) return;
+  const v = $("edIn").value, e = entryOf(el); if (v === getText(el, e)) return;
+  pushUndo();
+  if (e.ti == null && !isField(el)) e.ti = textIndex(el);
+  e.text = v; setText(el, e); save(); refresh();
+  try { fr.contentWindow.focus(); } catch (err) {}
+}
+$("edIn").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); closeEd(true); } else if (e.key === "Escape"){ e.preventDefault(); closeEd(false); } });
+$("edOk").onclick = () => closeEd(true);
+$("edIn").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("edOk")) closeEd(true); }, 0));
+
+// ---------- Keys ----------
+function onKey(e, inFrame){
+  if (edOpen()) return;
+  const t = e.target, typing = t && t.closest && t.closest("input,textarea,select,[contenteditable=true]");
+  if (!inFrame && typing){ if (e.key === "Escape") t.blur(); return; }       // typing in the toolbar's own boxes
+  const k = e.key, kl = k.length === 1 ? k.toLowerCase() : k, mod = e.ctrlKey || e.metaKey;
+  if (mode !== "arrange"){ if (kl === "m" && !mod && !e.altKey){ e.preventDefault(); setMode("arrange"); } return; }
+  let done = true;
+  if (mod && kl === "z" && !e.shiftKey) undo();
+  else if (mod && (kl === "y" || (kl === "z" && e.shiftKey))) redo();
+  else if (mod && kl === "d") duplicate();
+  else if (mod) done = false;
+  else if (k.startsWith("Arrow")){
+    if (!sel.length){ done = false; }
+    else { const s = e.altKey ? 1 : (snapOn && grid >= 2 ? grid : 1) * (e.shiftKey ? 5 : 1);
+      nudge(k === "ArrowLeft" ? -s : k === "ArrowRight" ? s : 0, k === "ArrowUp" ? -s : k === "ArrowDown" ? s : 0); }
+  }
+  else if (k === "Delete" || k === "Backspace") toggleHide();
+  else if (k === "Escape"){ sel = []; refresh(); }
+  else if (k === "[") parentSel();
+  else if (k === "Enter" || k === "F2") editText();
+  else if (kl === "m") setMode("use");
+  else if (kl === "g"){ showGrid = !showGrid; $("showGrid").checked = showGrid; refresh(); }
+  else if (kl === "s"){ snapOn = !snapOn; $("snap").checked = snapOn; say(snapOn ? "Snap on" : "Snap off"); }
+  else done = false;
+  if (done) e.preventDefault();
+}
+function useKey(e){                                // using the page: only M (outside a text box) comes back to arranging
+  const t = e.target, typing = t && t.closest && t.closest("input,textarea,select,[contenteditable=true]");
+  if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m"){ e.preventDefault(); e.stopImmediatePropagation(); setMode("arrange"); }
+}
+document.addEventListener("keydown", e => onKey(e, false));
+
+// ---------- Mode ----------
+function setMode(m){
+  mode = m; $("mArr").classList.toggle("on", m === "arrange"); $("mUse").classList.toggle("on", m === "use");
+  if (D){ D.documentElement.classList.toggle("mk-arr", m === "arrange"); if (m === "arrange") rebuild(); }
+  hov = null; if (m === "use") sel = [];
+  refresh(); try { fr.contentWindow.focus(); } catch (e) {}
+}
+$("mArr").onclick = () => setMode("arrange"); $("mUse").onclick = () => setMode("use");
+
+// ---------- Toolbar ----------
+$("grid").onchange = e => { grid = +e.target.value; save(); refresh(); };
+$("showGrid").onchange = e => { showGrid = e.target.checked; refresh(); };
+$("snap").onchange = e => { snapOn = e.target.checked; };
+$("width").onchange = e => { const v = e.target.value; fr.style.width = v === "full" ? "100%" : v + "px"; try { localStorage.setItem("mockupWidth", v); } catch (err) {} };
+try { const w0 = localStorage.getItem("mockupWidth"); if (w0){ $("width").value = w0; $("width").onchange({ target: $("width") }); } } catch (e) {}
+["fX", "fY", "fW", "fH"].forEach(id => { $(id).addEventListener("change", () => setField(id)); $(id).addEventListener("keydown", e => { if (e.key === "Enter") { setField(id); e.target.blur(); } }); });
+$("parentBtn").onclick = parentSel; $("textBtn").onclick = editText; $("dupBtn").onclick = duplicate; $("hideBtn").onclick = toggleHide; $("resetBtn").onclick = resetSel;
+$("addButton").onclick = () => addNew("button"); $("addLabel").onclick = () => addNew("label"); $("addBox").onclick = () => addNew("box");
+$("undoBtn").onclick = undo; $("redoBtn").onclick = redo; $("clearBtn").onclick = resetAll;
+$("helpBtn").onclick = () => $("helpDlg").showModal(); $("helpClose").onclick = () => $("helpDlg").close();
+
+// Changes: every move in plain words
+function report(){
+  if (!D) return "";
+  const lines = [], mv = (dx, dy) => [dx ? `${Math.abs(dx)} px ${dx > 0 ? "right" : "left"}` : "", dy ? `${Math.abs(dy)} px ${dy > 0 ? "down" : "up"}` : ""].filter(Boolean).join(" and ");
+  for (const [p, e] of Object.entries(state.items)){
+    const el = resolve(p), bits = [];
+    if (e.dx || e.dy) bits.push("moved " + mv(Math.round(e.dx), Math.round(e.dy)));
+    if (e.w != null) bits.push(`resized to ${e.w} × ${e.h} px` + (e.ow != null ? ` (was ${e.ow} × ${e.oh})` : ""));
+    if (e.text != null) bits.push(`words changed to “${e.text}”`);
+    if (e.hid) bits.push("hidden");
+    if (bits.length) lines.push(`• ${el ? describe(el) : p + " (not on screen right now)"}: ${bits.join(", ")}`);
+  }
+  for (const a of state.adds){
+    const what = a.kind === "dup" ? `Copy of ${describe(resolve(a.src))}` : `New ${a.type}`;
+    lines.push(`• ${what} at x ${Math.round(a.l + (a.dx || 0))}, y ${Math.round(a.t + (a.dy || 0))}, ${a.w} × ${a.h} px` + (a.text != null ? `, saying “${a.text}”` : "") + (a.hid ? ", hidden" : ""));
+  }
+  const wv = $("width").value, wpx = wv === "full" ? Math.round(fr.getBoundingClientRect().width) : wv;
+  return lines.length ? `Layout changes for ${pageName} (page ${wpx} px wide, grid ${grid || "off"}):\n` + lines.join("\n") : "No changes yet.";
+}
+$("chgBtn").onclick = () => { $("chgText").value = report(); $("chgDlg").showModal(); };
+$("chgCopy").onclick = async () => { try { await navigator.clipboard.writeText($("chgText").value); say("Copied"); } catch (e) { $("chgText").select(); document.execCommand("copy"); say("Copied"); } };
+$("chgClose").onclick = () => $("chgDlg").close();
+$("expBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify({ v: 1, page: pageName, grid, items: state.items, adds: state.adds }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "mockup-" + pageName.replace(/\.html?$/i, "") + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$("impBtn").onclick = () => $("impIn").click();
+$("impIn").onchange = e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  f.text().then(t => { const s = JSON.parse(t); if (!s || typeof s.items !== "object") throw 0; pushUndo(); state = { items: s.items, adds: s.adds || [] }; if (s.grid != null){ grid = +s.grid; $("grid").value = String(grid); } sel = []; rebuild(); save(); say("Layout loaded"); })
+   .catch(() => say("That file isn't a Mock-up Maker layout"));
+};
+addEventListener("resize", () => { if (edOpen()) closeEd(true); });
+
+boot();
+</script>
+</body>
+</html>

@@ -989,6 +989,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
           <span><b>Right-drag</b> zoom box (X and Y)</span>
           <span><b>Double-click</b> reset view</span>
           <span><b>F</b> turn the data flag on the graph on or off</span>
+          <span><b>X</b> free cursor: read the exact spot under the mouse</span>
           <span><b>Scroll</b> in a number box to nudge it</span></div>
       </div>
     </div>
@@ -1270,6 +1271,7 @@ let cols = [], n = 0, X = [], xkind = "num", view = null, G = {}, zbox = null, y
 let ranges = Array(6).fill(null), dragged = Array(6).fill(false), shown = Array(6).fill(true), cur = 0, hov = null, drag = false, light = false;   // shown[k]: range k is drawn on the graph
 const LED_SEGS = { 0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg", "-": "g", " ": "" };
 let ldPick = null;                               // which curve the Filter data panel shows (its checkbox); null = all of them
+let freeCur = false, hovPy = null;               // free cursor (the X key): the readout shows the exact spot under the mouse instead of the scan; hovPy: the mouse's height on the graph
 let showFlag = false, roKey = null; try { showFlag = localStorage.getItem("plotHoverFlag") === "1"; } catch (e) {}   // the hover flag on the graph is off until it's asked for; the readout below the graph always works
 let notes = [], nid = 0, noteBoxes = [];                // annotations: { id, ax, ay (the point, in data units), ox, oy (label offset in pixels), text, xy }   // light = black-on-white drawing for printing
 
@@ -2222,7 +2224,20 @@ function render() {
   if (!light && !clean) noteBoxes = boxes;
 
   let roLines = [];
-  if (hov !== null && !drag && S.length) {                            // hover readout: follows the mouse, reading each scan between its data points (a signal file has only whole readings, so it moves reading by reading)
+  if (freeCur && hov !== null && hovPy !== null && !drag && !light && !clean) {          // free cursor (the X key): the exact spot under the mouse, not the scan
+    const hx = px(hov), hy = hovPy, inside = hx >= L && hx <= L + pw && hy >= T && hy <= T + ph;
+    if (inside) {
+      const yv = hi - (hy - T) / ph * (hi - lo), yt = odOn() ? fmt(yv) + " O.D." : ys(yv), xt = xs(signalMode ? Math.round(hov) : hov);
+      ctx.save(); ctx.strokeStyle = (P.ink || "#ffffff") + "88"; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(hx, T); ctx.lineTo(hx, T + ph); ctx.moveTo(L, hy); ctx.lineTo(L + pw, hy); ctx.stroke(); ctx.restore();
+      ctx.font = `bold 12px ${GF}`; ctx.textBaseline = "middle";                                      // the values on the axes, where the crosshair meets them
+      for (const [t, x, y, al] of [[xt, hx, T + ph - 10, "center"], [yt, L + 4, hy - 10, "left"]]) {
+        ctx.textAlign = al; const w = ctx.measureText(t).width + 10, bx = al === "center" ? Math.min(Math.max(x - w / 2, L), L + pw - w) : x;
+        ctx.fillStyle = P.noteBg || "#000c"; ctx.fillRect(bx, y - 9, w, 18); ctx.fillStyle = P.noteText || "#fff"; ctx.fillText(t, al === "center" ? bx + w / 2 : bx + 5, y); }
+      ctx.textAlign = "left";
+      roLines = [{ t: xt, c: "#fff", val: xt }, { t: "Cursor Y: " + yt, c: "#8f98a0", name: "Cursor Y", val: yt, at: "" }];
+    }
+  } else if (hov !== null && !drag && S.length) {                         // hover readout: follows the mouse, reading each scan between its data points (a signal file has only whole readings, so it moves reading by reading)
     const x0 = signalMode ? Math.round(hov) : hov, hx = px(x0);
     if (hx >= L && hx <= L + pw) {
       ctx.strokeStyle = (P.ink || "#ffffff") + "55"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hx, T); ctx.lineTo(hx, T + ph); ctx.stroke();
@@ -2920,9 +2935,9 @@ cv.addEventListener("pointermove", e => {
   const mh0 = measHit(e), mv = mh0 ? mh0.l : null; if (mv !== measHov) { measHov = mv; redraw(); }   // the red X shows on the measurement you point at
   const nh = noteHit(e); cv.style.cursor = !nh && measHit(e) ? (measHit(e).part === "x" ? "pointer" : "move") : !nh && pc ? (picCal ? "crosshair" : pc.part === "x" || pc.part === "op" || pc.part === "cal" ? "pointer" : pc.part === "grip" ? "nwse-resize" : "move") : nh ? (nh.part === "dot" ? "grab" : nh.part === "grip" ? "nwse-resize" : "move") : xBtnAt(e) >= 0 || okBtnAt(e) >= 0 ? "pointer" : bandAt(e) >= 0 ? "zoom-in" : "crosshair";           // hint: a click here zooms
   if (dTab === "draw" && !signalMode) drawHover(e);                  // the Draw tab sets its own pointer and hover outline
-  const f = frac(e); hov = f >= 0 && f <= 1 ? view.a + f * (view.b - view.a) : null; redraw();
+  const f = frac(e); hov = f >= 0 && f <= 1 ? view.a + f * (view.b - view.a) : null; hovPy = mouseXY(e).my; redraw();
 });
-cv.addEventListener("pointerleave", () => { hov = null; picHov = -1; measHov = null; dHov = null; redraw(); });
+cv.addEventListener("pointerleave", () => { hov = null; hovPy = null; picHov = -1; measHov = null; dHov = null; redraw(); });
 
 const yAt = e => G.hi - Math.min(1, Math.max(0, (e.clientY - cv.getBoundingClientRect().top - G.T) / G.ph)) * (G.hi - G.lo);
 const yText = v => String(+v.toPrecision(6));
@@ -3093,6 +3108,11 @@ addEventListener("resize", draw);
   document.addEventListener("keydown", e => {   // F turns the flag on and off, but not while typing in a box
     if (e.key.toLowerCase() !== "f" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select, [contenteditable]")) return;
     e.preventDefault(); setFlag(!showFlag); });
+  document.addEventListener("keydown", e => {   // X switches the free cursor on and off: crosshairs and the exact X and Y under the mouse (C is the Draw tab's circle)
+    if (e.key.toLowerCase() !== "x" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select, [contenteditable]")) return;
+    e.preventDefault(); freeCur = !freeCur; roKey = null;
+    say(freeCur ? "Free cursor on: the readout shows exactly where the mouse is. Press X again to go back to reading the scan." : "Free cursor off: the readout follows the scan again.");
+    if (view) redraw(); });
 }
 
 $("fAr").addEventListener("change", () => { if ($("fAr").checked) { $("kR").checked = true; $("kT").checked = false; draw(); } });   // AR coatings are measured as reflection
