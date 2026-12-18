@@ -199,6 +199,15 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   #modside { grid-template-columns: minmax(0, 1fr); margin-bottom: .9rem; } #modside[hidden] { display: none; }
   #modside .modcard { padding: .55rem .7rem; gap: .45rem; } #modside .modcard input.unit { width: 3.6rem; padding: .3rem .4rem; } #modside #ctSl { width: 6rem; }
   #modside .modform { gap: .35rem .5rem; } #modside .modbtns .note { font-size: .8rem; } #modside .help::after { left: auto; right: 0; }   /* tips open leftward, over the graph, not off the screen */
+  /* the Play tab's side panel: every slider in one column, every button in a two-wide grid */
+  #playside { grid-template-columns: minmax(0, 1fr); gap: .5rem; margin-bottom: .9rem; } #playside[hidden] { display: none; }
+  #playside .modcard { padding: .5rem .6rem; gap: .35rem; }
+  #playside .modtitle { justify-content: space-between; min-height: 1.5rem; } #playside .modtitle select { width: 50%; }
+  #playside .pr { display: grid; grid-template-columns: 5.4rem minmax(0, 1fr) 2.6rem; align-items: center; gap: .4rem; font-size: .85rem; } #playside .pr span { white-space: nowrap; } #playside .pr input { width: 100%; min-width: 0; margin: 0; } #playside .pr output { text-align: right; font-variant-numeric: tabular-nums; }
+  #playside .pg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; } #playside .pg .wide { grid-column: 1 / -1; }
+  #playside :is(button, select) { min-width: 0; padding: .28rem .3rem; font-size: .82rem; line-height: 1.35; white-space: nowrap; } #playside .pg > * { width: 100%; } #playside button { justify-content: center; }
+  :root[data-theme=retro] #playside :is(button, select, .pr) { font-size: .72rem; letter-spacing: -.02em; } :root[data-theme=scifi] #playside button { font-size: .68rem; letter-spacing: .02em; } :root[data-theme=panel] #playside select { font-size: .74rem; padding-inline: .15rem; }   /* wide-lettered themes: a touch smaller, so nothing is cut off */
+  #playMsg { min-height: 3.2em; margin: 0; font-size: .82rem; line-height: 1.35; }   /* its room is kept, so a message never moves the buttons */
   .modcard .controls { gap: .4rem .7rem; } .modcard input.unit { width: 4.2rem; padding: .35rem .5rem; } .modcard button { padding: .4rem .7rem; }
   .help { position: relative; display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font-size: .8rem; font-weight: 600; cursor: help; }
   .help:hover, .help:focus-visible { color: #fff; border-color: var(--accent); background: #1a9fff30; }
@@ -644,6 +653,49 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
           <div class="modbtns"><button type="button" id="smgo">Smooth it</button><button type="button" id="smreset">Reset</button><span class="hint note" id="smnote">No smoothing applied</span></div>
         </div>
       </div>
+      <div class="modstack" id="playside" hidden>   <!-- the Play tab: all of it sits beside the graph, so you see what each thing does -->
+        <div class="modcard">
+          <div class="modtitle"><b>Lettering</b></div>
+          <label class="pr" title="Turns the lettering into AI gibberish. The words in pictures pasted on the graph turn to nonsense too. Your numbers are not changed."><span>AI gibberish</span><input type="range" id="fxSlop" min="0" max="100" value="0"><output id="fxSlopV">0 %</output></label>
+          <label class="pr" title="From normal to cursed text. Pictures pasted on the graph drip."><span>Zalgo</span><input type="range" id="fxZal" min="0" max="100" value="0"><output id="fxZalV">0 %</output></label>
+          <label class="pr" title="From readable to a thorny band logo. Pictures pasted on the graph grow thorns too."><span>Death metal</span><input type="range" id="fxMetal" min="0" max="100" value="0"><output id="fxMetalV">0 %</output></label>
+        </div>
+        <div class="modcard">
+          <div class="modtitle"><b>Scan</b></div>
+          <label class="pr" title="How noisy Make noise and Vibrate are"><span>Noise</span><input type="range" id="fxAmt" min="1" max="30" value="4"><output><span id="fxAmtV">4</span> %</output></label>
+          <div class="pg">
+            <button type="button" id="fxNoise" title="Make the scan noisy">Make noise</button>
+            <button type="button" id="fxVib" title="Keep the scan shaking, like it is vibrating">▶ Vibrate</button>
+            <button type="button" id="fxBend" class="wide" title="Turn it on, then grab the scan and drag it">Bend the scan: off</button>
+            <select id="fxBW" aria-label="How much of the scan bends" title="How much of the scan moves along with the spot you grab"><option value=".03">Narrow bend</option><option value=".08" selected>Medium bend</option><option value=".2">Wide bend</option></select>
+            <select id="fxDir" aria-label="Which way the scan bends" title="Which way the scan bends"><option value="xy" selected>Any way</option><option value="y">Up and down</option><option value="x">Sideways</option></select>
+          </div>
+        </div>
+        <div class="modcard">
+          <div class="modtitle"><b>Shows</b><select id="plSpeed" aria-label="Animation speed" title="Animation speed"><option value="1">Slow</option><option value="2" selected>Medium speed</option><option value="4">Fast</option></select></div>
+          <div class="pg">
+            <button type="button" id="fxCards" title="The scan's points tumble off like the old Solitaire win screen">▶ Falling cards</button>
+            <button type="button" id="fxEq" title="Turn the scan into bouncing equalizer bars">▶ Equalizer</button>
+            <button type="button" id="fxDefrag" title="A scattered disk map gets defragmented: the blocks stack up into the shape of the scan, like the old Windows 95 Disk Defragmenter">▶ Defrag</button>
+            <button type="button" id="fxDoom" title="Yes, it can run Doom, with sound and mouse. Click the picture to grab the mouse; arrow keys move, Ctrl fires, Space opens doors, Shift runs">▶ Doom</button>
+            <button type="button" id="fxMyst" title="Two bouncing outlines leave colour trails over your scan">▶ Mystify</button>
+            <button type="button" id="fxStars" title="Fly through the stars, then they settle into your scan">▶ Starfield</button>
+            <button type="button" id="fxStamp" title="Paste a picture onto the graph first (Ctrl+V), then draw the scan out of copies of it">▶ Picture curve</button>
+            <select id="fxStampSize" aria-label="How big each copy of the picture is" title="Picture curve: how big each copy of the picture is"><option value="18">Small pics</option><option value="32" selected>Medium pics</option><option value="56">Large pics</option></select>
+          </div>
+        </div>
+        <div class="modcard">
+          <div class="modtitle"><b>Keep it</b></div>
+          <div class="pg">
+            <button type="button" id="fxPng" title="Save the graph exactly as it looks right now, show and all, as a picture">Picture…</button>
+            <button type="button" id="fxCsv" title="Save the main scan's numbers as they are now, bent or noisy, as a CSV file">CSV…</button>
+            <button type="button" id="fxPdf" title="The report, with the scan bent as it is now, saved as a PDF file">PDF…</button>
+            <button type="button" id="fxPrint" title="Print the report with the scan bent as it is now">Print</button>
+            <button type="button" id="fxRestore" class="wide" title="Put the real scan back. Leaving this tab does the same">Restore the real scan</button>
+          </div>
+        </div>
+        <p id="playMsg" class="hint" role="status"></p>
+      </div>
       <div class="livedata" id="liveData" hidden>
         <div class="ldhead"><b>Filter data (nm)</b>
           <select id="ldCurve" aria-label="Which scan's data to show" hidden></select>
@@ -983,6 +1035,8 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
           <span><b>Ctrl + drag</b> measure, or draw a line or spec</span>
           <span><b>Right-click</b> a scan: add a note or remove it</span>
           <span><b>Right-click a range</b> note its min, max or average</span>
+          <span><b>Shift + click notes</b> pick several, then drag them together</span>
+          <span><b>Right-click a picked note</b> stack them on the left or right</span>
           <span><b>Drag a note's dot</b> slide it along the scan</span>
           <span><b>Drag a note's corner</b> resize and wrap it</span></div>
         <div><h4>View</h4>
@@ -992,47 +1046,6 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
           <span><b>X</b> free cursor: read the exact spot under the mouse</span>
           <span><b>Scroll</b> in a number box to nudge it</span></div>
       </div>
-    </div>
-    <div class="panel" data-tab="play" hidden>
-      <div class="bar"><label class="txt">Animation speed <select id="plSpeed" aria-label="Animation speed"><option value="1">Slow</option><option value="2" selected>Medium</option><option value="4">Fast</option></select></label></div>
-      <div class="bar"><b>Just for fun</b> <span class="hint">These play with the scan on the graph. Restore, or leaving this tab, puts the real numbers back. To keep what you made, use the Keep it buttons at the bottom.</span></div>
-      <div class="bar"><b>Noise</b>
-        <label class="txt">Amount <input type="range" id="fxAmt" min="1" max="30" value="4" aria-label="How noisy"> <span id="fxAmtV">4</span> %</label>
-        <button type="button" id="fxNoise" title="Make the scan noisy">Make noise</button>
-        <button type="button" id="fxVib" title="Keep the scan shaking, like it is vibrating">▶ Vibrate</button></div>
-      <div class="bar"><b>Bend</b>
-        <button type="button" id="fxBend" title="Turn on, then grab the scan and pull it">Bend the scan: off</button>
-        <label class="txt">Width <select id="fxBW" aria-label="How much of the scan moves along with the spot you grab"><option value=".03">Narrow</option><option value=".08" selected>Medium</option><option value=".2">Wide</option></select></label>
-        <label class="txt">Pull <select id="fxDir" aria-label="Which way the scan bends"><option value="xy" selected>Any way</option><option value="y">Up and down</option><option value="x">Sideways</option></select></label>
-        <span class="hint">Turn it on, then grab the scan and drag it.</span></div>
-      <div class="bar"><b>Show</b>
-        <button type="button" id="fxCards" title="The scan's points tumble off like the old Solitaire win screen">▶ Falling cards</button>
-        <button type="button" id="fxEq" title="Turn the scan into bouncing equalizer bars">▶ Equalizer</button>
-        <button type="button" id="fxDefrag" title="A scattered disk map gets defragmented: the blocks stack up into the shape of the scan, like the old Windows 95 Disk Defragmenter">▶ Defrag</button>
-        <button type="button" id="fxDoom" title="Yes, it can run Doom, with sound and mouse. Click the picture to grab the mouse; arrow keys move, Ctrl fires, Space opens doors, Shift runs">▶ Doom</button>
-        <button type="button" id="fxRestore" title="Put the real scan back">Restore the real scan</button></div>
-      <div class="bar"><b>Picture curve</b>
-        <button type="button" id="fxStamp" title="Paste a picture onto the graph (Ctrl+V), then draw the scan out of copies of it">▶ Picture curve</button>
-        <label class="txt">Size <select id="fxStampSize" aria-label="How big each copy of the picture is"><option value="18">Small</option><option value="32" selected>Medium</option><option value="56">Large</option></select></label>
-        <span class="hint">Paste a picture first (Ctrl+V).</span></div>
-      <div class="bar"><b>AI gibberish</b>
-        <label class="txt">Slop <input type="range" id="fxSlop" min="0" max="100" value="0" aria-label="Slop: how much the lettering turns into AI gibberish"> <span id="fxSlopV">Normal</span></label>
-        <span class="hint">Your numbers are not changed, only how they are lettered. Pictures pasted on the graph melt too.</span></div>
-      <div class="bar"><b>Zalgo</b>
-        <label class="txt">Normal <input type="range" id="fxZal" min="0" max="100" value="0" aria-label="Zalgo: from normal to cursed text"> Cursed</label>
-        <span class="hint">Use Keep it below to print either one.</span></div>
-      <div class="bar"><b>Death metal</b>
-        <label class="txt">Readable <input type="range" id="fxMetal" min="0" max="100" value="0" aria-label="Death metal: how spiky and hard to read the lettering gets"> Unreadable</label>
-        <span class="hint">The graph's lettering turns into a thorny band logo.</span></div>
-      <div class="bar"><b>Screensavers</b>
-        <button type="button" id="fxMyst" title="Two bouncing outlines leave colour trails over your scan">▶ Mystify</button>
-        <button type="button" id="fxStars" title="Fly through the stars, then they settle into your scan">▶ Starfield</button></div>
-      <div class="bar"><b>Keep it</b>
-        <button type="button" id="fxPng" title="Save the graph exactly as it looks right now, show and all, as a picture">Save picture…</button>
-        <button type="button" id="fxCsv" title="Save the main scan's numbers as they are now, bent or noisy, as a CSV file">Save as CSV…</button>
-        <button type="button" id="fxPdf" title="The report, with the scan bent as it is now, saved as a PDF file">Save as PDF…</button>
-        <button type="button" id="fxPrint" title="Print the report with the scan bent as it is now">Print</button></div>
-      <p id="playMsg" class="hint" role="status"></p>
     </div>
     <div id="sideCol" class="keep">
     <div id="printFields"></div>
@@ -1685,46 +1698,179 @@ function picClear(p) {                           // the picture with its white b
   x.putImageData(im, 0, 0); return p.clear = c;
 }
 var fxGrain = 0, fxShake = false;                // Play tab: a new number for each roll of noise (0 = none), and whether Vibrate is shaking things
-function picFx(p, src) {                         // a pasted picture with the Play tab's effects on it: AI gibberish melts it, Zalgo drips off its ink, noise adds grain
-  if (!slop && !zal && !fxGrain) return src;
-  const amt = Number($("fxAmt").value) / 100, key = [slop, zal, fxGrain, amt].join(), mk = slop + "," + zal;
+async function picRead(p) {                      // find the lettering in a pasted picture, once, so it can be lettered again as nonsense
+  if (p.words !== undefined) return;
+  p.words = null;                                // null = still looking, [] = nothing to letter again: the picture then stays as it is
+  const iw = p.img.width, ih = p.img.height, k = Math.min(3, Math.max(.2, 1800 / Math.max(iw, ih))), c = document.createElement("canvas"); c.width = Math.round(iw * k); c.height = Math.round(ih * k);
+  const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high"; x.drawImage(p.img, 0, 0, c.width, c.height);
+  const im = x.getImageData(0, 0, c.width, c.height), d = im.data, N = c.width * c.height, grey = new Uint8Array(N);
+  for (let i = 0; i < N; i++) grey[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
+  const L = picShapes(grey, c.width, c.height), got = [];
+  try {
+    const w = await ocrWorker(); playSay("Reading the words in your picture…");
+    // read it three ways: only the letter-like shapes (so a logo's swoosh or a curve can't get in the way), the picture as it is, and "how far from the background right here"
+    for (const [see, mode] of [[i => L.lab[i] && L.keep[L.lab[i]] ? 255 - Math.min(255, L.dif[i] * 255 / L.box[L.lab[i]].top) : 255, "11"], [i => grey[i], "11"], [i => 255 - L.dif[i], "3"]]) {
+      for (let i = 0; i < N; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = see(i); d[i * 4 + 3] = 255; }
+      x.putImageData(im, 0, 0);
+      await w.setParameters({ tessedit_pageseg_mode: mode, preserve_interword_spaces: "0", tessedit_char_whitelist: "" });
+      const { data } = await w.recognize(c, {}, { text: true, blocks: true }), now = [];
+      for (const bl of data.blocks || []) for (const pa of bl.paragraphs || []) for (const ln of pa.lines || []) for (const wd of ln.words || []) {
+        const t = wd.text.trim(), q = { ...wd.bbox };
+        if (wd.confidence < 50 || !/[\p{L}\p{N}]/u.test(t)) continue;                       // unsure, or not a word
+        const ids = L.box.flatMap((o, n) => o && o.ok && (o.x0 + o.x1) / 2 >= q.x0 && (o.x0 + o.x1) / 2 <= q.x1 && (o.y0 + o.y1) / 2 >= q.y0 - 2 && (o.y0 + o.y1) / 2 <= q.y1 + 2 ? [n] : []);
+        if (ids.length) {                        // fit the box to the letters themselves
+          const u = { x0: Math.min(...ids.map(n => L.box[n].x0)), y0: Math.min(...ids.map(n => L.box[n].y0)), x1: Math.max(...ids.map(n => L.box[n].x1)), y1: Math.max(...ids.map(n => L.box[n].y1)) };
+          if (u.x1 - u.x0 < (q.x1 - q.x0) * 1.3) Object.assign(q, u); else ids.length = 0;
+        }
+        const bw = q.x1 - q.x0, bh = q.y1 - q.y0; if (bh < 8 || (t.length > 2 && bh > bw * 1.3)) continue;   // too small, or standing on its side
+        now.push({ t, ids, x: q.x0, y: q.y0, w: bw, h: bh });
+      }
+      got.push(...now.filter(n => !got.some(o => n.x < o.x + o.w && o.x < n.x + n.w && n.y < o.y + o.h && o.y < n.y + n.h)));   // each word once
+      const all = L.rows.flat(), have = new Set(got.flatMap(q => q.ids)); if (all.length > 5 && all.filter(n => have.has(n)).length > all.length * .9) break;   // nearly every letter is accounted for: no need to look again
+    }
+  } catch (e) { console.warn("The words in the picture couldn't be read:", e); }
+  const read = got.length, taken = new Set(got.flatMap(q => q.ids));
+  for (const row of L.rows) {                    // rows of letters nobody could read: each shape is still treated as a letter
+    const left = row.filter(n => !taken.has(n) && !got.some(q => q.t && L.box[n].x0 < q.x + q.w && q.x < L.box[n].x1 && L.box[n].y0 < q.y + q.h && q.y < L.box[n].y1));
+    if (left.length > 2) for (const n of left) { const o = L.box[n]; taken.add(n); got.push({ ids: [n], x: o.x0, y: o.y0, w: o.x1 - o.x0, h: o.y1 - o.y0 }); }
+  }
+  for (let i = 0; i < N; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 0; d[i * 4 + 3] = L.lab[i] && taken.has(L.lab[i]) ? 255 : 0; }   // a mask of just the lettering, so only it gets lifted out of the picture
+  x.putImageData(im, 0, 0);
+  const m = p.mask = document.createElement("canvas"); m.width = c.width; m.height = c.height; const mx = m.getContext("2d");
+  for (const a of [-2, 0, 2]) for (const b of [-2, 0, 2]) mx.drawImage(c, a, b);             // a little wider, to take the soft edges along
+  for (const q of got) if (!q.ids.length) mx.fillRect(q.x - 2, q.y - 2, q.w + 4, q.h + 4);
+  p.words = got.map(q => ({ t: q.t, x: q.x / k, y: q.y / k, w: q.w / k, h: q.h / k })); if (!slop && !metal) return;
+  playSay(read ? "Found the words in your picture and lettered them again." : got.length ? "Couldn't read the lettering in your picture, so its letter shapes get mangled instead." : metal ? "No lettering found in the picture, so it only grows thorns." : "No lettering found in the picture, so it stays as it is."); redraw(true);
+}
+function picShapes(grey, W, H) {                 // every separate shape in the picture, which ones look like letters, and the rows they stand in
+  const N = W * H, dif = new Uint8Array(N), lab = new Int32Array(N), box = [null], T = 48;
+  for (let ty = 0; ty < H; ty += T) for (let tx = 0; tx < W; tx += T) {                      // how far each spot is from the background right there (the middle value of the area around it)
+    const v = [], xe = Math.min(W, tx + T), ye = Math.min(H, ty + T);
+    for (let y = Math.max(0, ty - 36); y < Math.min(H, ye + 36); y += 5) for (let x = Math.max(0, tx - 36); x < Math.min(W, xe + 36); x += 5) v.push(grey[y * W + x]);
+    const mid = v.sort((m, n) => m - n)[v.length >> 1];
+    for (let y = ty; y < ye; y++) for (let x = tx; x < xe; x++) dif[y * W + x] = Math.abs(grey[y * W + x] - mid);
+  }
+  const todo = [];
+  for (let s = 0; s < N; s++) if (!lab[s] && dif[s] > 40) {
+    const id = box.length, o = { x0: W, y0: H, x1: 0, y1: 0, n: 0, top: 0 }; box.push(o); lab[s] = id; todo.push(s);
+    while (todo.length) {
+      const i = todo.pop(), x = i % W, y = (i - x) / W; o.n++; o.top = Math.max(o.top, dif[i]);
+      o.x0 = Math.min(o.x0, x); o.x1 = Math.max(o.x1, x + 1); o.y0 = Math.min(o.y0, y); o.y1 = Math.max(o.y1, y + 1);
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = x + a, Y = y + b, j = Y * W + X; if (X >= 0 && Y >= 0 && X < W && Y < H && !lab[j] && dif[j] > 40) { lab[j] = id; todo.push(j); } }
+    }
+  }
+  const keep = new Uint8Array(box.length), big = [];
+  box.forEach((o, n) => { if (!o) return; const w = o.x1 - o.x0, h = o.y1 - o.y0;
+    o.ok = w < W * .4 && w < h * 12 && h < w * 14 && o.n > w * h * .08 || Math.max(w, h) < 12;   // not a long line, a frame or a curve
+    if (o.ok && h >= 10 && o.n >= 20) big.push(n); });
+  big.sort((m, n) => box[m].x0 - box[n].x0);
+  const rows = [];                               // neighbours of about the same height on about the same line
+  for (const n of big) {
+    const o = box[n], h = o.y1 - o.y0; let best = null, bd = Infinity;
+    for (const r of rows) for (const m of r.slice(-3)) { const q = box[m], g = q.y1 - q.y0, lap = Math.min(o.y1, q.y1) - Math.max(o.y0, q.y0), gap = o.x0 - q.x1;
+      if (lap >= Math.min(h, g) * .5 && Math.max(h, g) < Math.min(h, g) * 2.7 && gap < Math.max(h, g) * 1.5 && Math.abs(gap) < bd) { bd = Math.abs(gap); best = r; } }
+    if (best) best.push(n); else rows.push([n]);
+  }
+  const good = rows.filter(r => r.length > 1);
+  for (const r of good) {
+    const y0 = Math.min(...r.map(n => box[n].y0)), y1 = Math.max(...r.map(n => box[n].y1)), x0 = box[r[0]].x0, x1 = Math.max(...r.map(n => box[n].x1)), g = (y1 - y0) * .35;
+    box.forEach((o, n) => { if (o && o.ok && o.x0 >= x0 - g && o.x1 <= x1 + g && o.y0 >= y0 - g && o.y1 <= y1 + g) keep[n] = 1; });   // with their dots, commas and accents
+  }
+  return { lab, dif, box, keep, rows: good };
+}
+function picWords(p, a, k) {                     // lift the lettering out of the picture, remembering its colours, so it can be drawn back as nonsense
+  if (!p.words || !p.words.length) return [];
+  const x = a.getContext("2d", { willReadFrequently: true }), out = [], mc = document.createElement("canvas"); mc.width = a.width; mc.height = a.height;
+  const mx = mc.getContext("2d", { willReadFrequently: true }); mx.drawImage(p.mask, 0, 0, a.width, a.height);
+  for (const q of p.words) {
+    const x0 = Math.max(0, Math.floor(q.x * k) - 3), y0 = Math.max(0, Math.floor(q.y * k) - 3), w = Math.min(a.width - x0, Math.ceil(q.w * k) + 6), h = Math.min(a.height - y0, Math.ceil(q.h * k) + 6);
+    if (w < 3 || h < 3) continue;
+    const im = x.getImageData(x0, y0, w, h), d = im.data, M = mx.getImageData(x0, y0, w, h).data, rim = [[], [], [], []], mid = v => v.sort((m, n) => m - n)[v.length >> 1];
+    for (let i = 0; i < d.length; i += 4) if (M[i + 3] < 8) for (let ch = 0; ch < 4; ch++) rim[ch].push(d[i + ch]);   // the background: whatever isn't lettering
+    if (!rim[0].length) continue;
+    const bg = rim.map(mid), clear = bg[3] < 128, far = i => M[i + 3] < 60 ? 0 : clear ? d[i + 3] * 3 : Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]);
+    let most = 0; for (let i = 0; i < d.length; i += 4) most = Math.max(most, far(i));
+    let n = 0; const c = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) if (far(i) > most * .75) { n++; c[0] += d[i]; c[1] += d[i + 1]; c[2] += d[i + 2]; }
+    if (most < 60 || !n) continue;               // nothing there that stands out: leave it alone
+    const it = { t: q.t, x: q.x * k, y: q.y * k, w: q.w * k, h: q.h * k, ink: `rgb(${c.map(v => Math.round(v / n))})` };
+    if (!q.t) {                                  // a letter that couldn't be read: keep its shape
+      const s = it.shape = document.createElement("canvas"), sx = s.getContext("2d"), si = sx.createImageData(w, h); s.width = w; s.height = h;
+      for (let i = 0; i < d.length; i += 4) { si.data[i] = d[i]; si.data[i + 1] = d[i + 1]; si.data[i + 2] = d[i + 2]; si.data[i + 3] = Math.min(d[i + 3], 255 * Math.min(1, far(i) / most * 1.3)); }
+      sx.putImageData(si, 0, 0);
+    }
+    for (let i = 0; i < d.length; i += 4) if (M[i + 3] >= 8) for (let ch = 0; ch < 4; ch++) d[i + ch] = clear ? 0 : bg[ch];
+    x.putImageData(im, x0, y0); out.push(it);
+  }
+  return out;
+}
+function picShape(x, q, n, all) {                // a letter shape that couldn't be read, put back wrong: mirrored, upside down, swapped with a neighbour, stretched or doubled
+  let h = (n * 2654435761 + Math.round(q.x * 7)) >>> 0; const rnd = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296; rnd();
+  const r = rnd(), by = all[n + (rnd() < .5 ? 1 : -1)], s = r < slop * .3 && by && by.shape && Math.abs(by.y - q.y) < q.h ? by.shape : q.shape;
+  const odd = [rnd(), rnd(), rnd(), rnd()].map(v => (v - .5) * 2 * slop), flip = rnd() < slop * .3 ? -1 : 1, over = rnd() < slop * .15 ? -1 : 1;
+  x.save(); x.translate(q.x + q.w / 2 + odd[0] * q.h * .05, q.y + q.h / 2 + odd[1] * q.h * .08); x.rotate(odd[2] * .25); x.scale(flip * (1 + odd[3] * .2), over * (1 + odd[0] * .2) * (1 + .45 * metal));
+  const w = s.width, hh = s.height; x.drawImage(s, -w / 2, -hh / 2, w, hh); if (rnd() < slop * .15) x.drawImage(s, -w / 2 + q.w * .3, -hh / 2, w, hh); x.restore();
+}
+function picLetter(x, q) {                       // one word back on the picture: AI letters, the odd one too big, tipped or off the line; or gothic ones for Death metal
+  const z = zal; zal = 0; const t = garble(q.t); zal = z;   // Zalgo has its own drips on pictures
+  const sans = 'Arial, "Segoe UI", sans-serif', face = f => metal ? "bold " + f + "px " + METAL_FONT : f + "px " + sans;
+  x.font = "100px " + sans; const m0 = x.measureText(q.t), f = 100 * q.h / Math.max(20, m0.actualBoundingBoxAscent + m0.actualBoundingBoxDescent), base = q.y + q.h - m0.actualBoundingBoxDescent * f / 100;
+  x.font = face(f); const wide = x.measureText(t).width || 1, sx = q.w / wide;
+  let h = 11; for (const ch of q.t + Math.round(q.x)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296;
+  x.fillStyle = q.ink; x.textAlign = "left"; x.textBaseline = "alphabetic"; let at = q.x;
+  for (const ch of t) {
+    const w = x.measureText(ch).width * sx, g = slop * .5, odd = [rnd(), rnd(), rnd(), rnd()].map(v => (v - .5) * 2);
+    x.save(); x.translate(at + w / 2, base + odd[0] * f * .16 * g); x.rotate(odd[1] * .45 * g); x.transform(1, 0, odd[2] * .6 * g, 1, 0, 0);
+    x.scale(sx, (1 + odd[3] * .5 * g) * (1 + .45 * metal)); x.fillText(ch, -w / 2 / sx, 0); x.restore(); at += w;
+  }
+}
+function picFx(p, src) {                         // a pasted picture with the Play tab's effects on it: AI gibberish scrambles its words, Zalgo drips off its ink, Death metal grows thorns, noise adds grain
+  if (!slop && !zal && !metal && !fxGrain) return src;
+  if (slop || metal) picRead(p);
+  const amt = Number($("fxAmt").value) / 100, key = [slop, zal, metal, p.words ? 1 : 0, fxGrain, amt].join(), mk = [slop, zal, metal, p.words ? 1 : 0].join();
   if (p.fxKey === key && p.fxSrc === src) return p.fxCv;
   if (fxGrain && p.fxMk === mk && p.fxSrc === src) return addGrain(p, key, amt);   // only the grain changed (Vibrate): reuse the melted picture
-  const sw = src.width, sh = src.height, k = Math.min(1, 1000 / Math.max(sw, sh)), W = Math.max(1, Math.round(sw * k)), H = Math.max(1, Math.round(sh * k));
+  const sw = src.width, sh = src.height, k = Math.min(1, (zal || metal || fxGrain ? 1000 : 2000) / Math.max(sw, sh)), W = Math.max(1, Math.round(sw * k)), H = Math.max(1, Math.round(sh * k));
   const a = document.createElement("canvas"); a.width = W; a.height = H;
-  const ax = a.getContext("2d", { willReadFrequently: true }); ax.drawImage(src, 0, 0, W, H);
+  const ax = a.getContext("2d", { willReadFrequently: true });
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const cx = c.getContext("2d", { willReadFrequently: true });
   let h = p.seed || (p.seed = (Math.random() * 4294967296) >>> 0);
   const rnd = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296;   // the same picture always melts the same way at the same setting
-  const S = ax.getImageData(0, 0, W, H).data;
-  if (slop) {                                    // wobble: every pixel is taken from a little way off, along slow waves, so straight strokes go soft and bendy
-    const out = cx.createImageData(W, H), d = out.data, A = slop * Math.max(2, W * .011), L1 = Math.max(8, W * .035), L2 = Math.max(14, W * .085);
-    const p1 = rnd() * 7, p2 = rnd() * 7, p3 = rnd() * 7, p4 = rnd() * 7, T = 2 * Math.PI;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const sx = Math.round(x + A * (Math.sin(y / L1 * T + p1) + .6 * Math.sin((x + y) / L2 * T + p2)));
-      const sy = Math.round(y + A * (Math.sin(x / L1 * T + p3) + .6 * Math.sin((x - y) / L2 * T + p4)));
-      const o = (y * W + x) * 4, i = (Math.min(H - 1, Math.max(0, sy)) * W + Math.min(W - 1, Math.max(0, sx))) * 4;
-      d[o] = S[i]; d[o + 1] = S[i + 1]; d[o + 2] = S[i + 2]; d[o + 3] = S[i + 3];
-    }
-    cx.putImageData(out, 0, 0);
-    const n = Math.round(slop * slop * 90), sz = Math.max(4, Math.min(W, H) * .045);   // then bits of it are copied a little way along, like the doubled, half-letters of AI lettering
-    for (let j = 0; j < n; j++) {
-      const w = sz * (.5 + rnd()), hh = sz * (.5 + rnd()), x = rnd() * (W - w), y = rnd() * (H - hh), dx = (rnd() - .5) * sz * 1.6, dy = (rnd() - .5) * sz * .5;
-      cx.globalAlpha = .55 + rnd() * .45; cx.drawImage(c, x, y, w, hh, x + dx, y + dy, w * (.8 + rnd() * .4), hh * (.85 + rnd() * .3));
-    }
-    cx.globalAlpha = 1;
-  } else cx.drawImage(a, 0, 0);
+  let words = [];
+  if ((slop || metal) && p.words) {              // the picture without its lettering is worked out once, then reused for every slider step
+    if (!p.lift || p.lift.src !== src || p.lift.b.width !== W) { const b = document.createElement("canvas"); b.width = W; b.height = H; b.getContext("2d", { willReadFrequently: true }).drawImage(src, 0, 0, W, H); p.lift = { src, b, words: picWords(p, b, k) }; }
+    ax.drawImage(p.lift.b, 0, 0); words = p.lift.words;
+  } else ax.drawImage(src, 0, 0, W, H);
+  let S = ax.getImageData(0, 0, W, H).data;
+  cx.drawImage(a, 0, 0);
+  words.forEach((q, n) => q.t ? picLetter(cx, q) : picShape(cx, q, n, words));       // the rest of the picture is left alone
+  if (zal || metal) S = cx.getImageData(0, 0, W, H).data;
+  const bg = [0, 1, 2].map(ch => [0, W - 1, (H - 1) * W, H * W - 1].reduce((t, i) => t + (S[i * 4 + 3] < 128 ? 255 : S[i * 4 + ch]), 0) / 4);   // the background: the four corners (see-through counts as white)
+  const inky = i => S[i + 3] >= 128 && Math.abs(S[i] - bg[0]) + Math.abs(S[i + 1] - bg[1]) + Math.abs(S[i + 2] - bg[2]) >= 150;
   if (zal) {                                     // Zalgo: drips running up and down off the darkest ink
-    const bg = [0, 1, 2].map(ch => (S[ch] + S[(W - 1) * 4 + ch] + S[((H - 1) * W) * 4 + ch] + S[(H * W - 1) * 4 + ch]) / 4);   // the background: the four corners
     const many = Math.round(Math.min(6000, zal * W * H / 300)), len = H * .08 * zal * zal + H * .01;
     cx.lineWidth = Math.max(1, W / 700); cx.lineCap = "round";
     for (let j = 0, tries = 0; j < many && tries < many * 20; tries++) {
       const x = Math.floor(rnd() * W), y = Math.floor(rnd() * H), i = (y * W + x) * 4;
-      if (S[i + 3] < 128 || Math.abs(S[i] - bg[0]) + Math.abs(S[i + 1] - bg[1]) + Math.abs(S[i + 2] - bg[2]) < 150) continue;
+      if (!inky(i)) continue;
       j++; const up = rnd() < .5, l = len * (.2 + rnd()), wig = (rnd() - .5) * l * .4;
       cx.strokeStyle = `rgba(${S[i]},${S[i + 1]},${S[i + 2]},${.5 + rnd() * .5})`;
       cx.beginPath(); cx.moveTo(x, y); cx.quadraticCurveTo(x + wig, y + (up ? -l : l) / 2, x - wig * .5, y + (up ? -l : l)); cx.stroke();
+    }
+  }
+  if (metal) {                                   // Death metal: thorns and roots off the edges of whatever is drawn there, in its own colour
+    let mh = p.seed ^ 0x6d657461; const mr = () => (mh = (Math.imul(mh, 1664525) + 1013904223) >>> 0) / 4294967296, edges = [];
+    const at = (x, y) => inky((y * W + x) * 4);
+    for (let y = 2; y < H - 2; y += 2) for (let x = 2; x < W - 2; x += 2)
+      if (at(x, y)) { const up = !at(x, y - 2), dn = !at(x, y + 2), lf = !at(x - 2, y), rt = !at(x + 2, y); if (up || dn || lf || rt) edges.push([x, y, up ? -1 : dn ? 1 : 0, lf ? -1 : 1]); }
+    const hs = words.map(q => q.h).sort((m, n) => m - n), f = hs.length ? hs[hs.length >> 1] * 1.3 : Math.min(40, Math.max(10, Math.min(W, H) * .06));   // spikes sized to the lettering
+    const n = Math.min(3000, Math.round(edges.length * (.02 + .13 * metal * metal)));
+    for (let j = 0; j < n; j++) {
+      const [x, y, vy, vx] = edges[Math.floor(mr() * edges.length)], i = (y * W + x) * 4;
+      const ang = vy ? vy * Math.PI / 2 + (mr() - .5) * 1.1 : (vx < 0 ? Math.PI : 0) + (mr() - .5) * 1.4;
+      cx.fillStyle = `rgb(${S[i]},${S[i + 1]},${S[i + 2]})`;
+      metalThorn(cx, mr, x, y, ang, f * (.15 + mr() * (.25 + 1.1 * metal)) * (vy ? 1 : .6), Math.max(.8, f * (.03 + .05 * mr())), 0);
     }
   }
   p.fxMelt = c; p.fxMk = mk; p.fxSrc = src;
@@ -1994,7 +2140,7 @@ function render() {
   if (isFinite(y0)) lo = y0; if (isFinite(y1)) hi = y1;
   if (hi <= lo) hi = lo + 1;
   const px = x => L + (x - view.a) / (view.b - view.a) * pw, py = y => T + ph - (y - lo) / (hi - lo) * ph;
-  G = { L, pw, W, T, ph, lo, hi };
+  G = { L, pw, W, H, T, ph, lo, hi };
   const P0 = light ? { bg: "#fff", tick: "#444", grid: "#d5d5d5", label: "#000", title: "#000", spec: "#000", noteBg: "#fff", noteLine: "#444", noteText: "#000" }
           : GRAPH[theme()] ? GRAPH[theme()]
           : theme() === "light" ? { frame: "#cfcfcf", bg: "#000", ink: "#ffffff", tick: "#000", grid: "#3c3c3c", label: "#000", title: "#000", spec: "#fff", noteBg: "#ffffe1", noteLine: "#ffd84a", noteText: "#000" }   // Light: grey frame, black plot area
@@ -2691,12 +2837,15 @@ function drawNotes(P, W, H, px, py) {           // each note: a dot on its point
       if (odo < 1 && /\d/.test(l) && (nt.auto || /^[XY] /.test(l))) { odoText(l, bx + 9, ly, odo, lh); odoBusy = true; } else ctx.fillText(l, bx + 9, ly); });
     ctx.strokeStyle = lineC; ctx.lineWidth = 1.2; ctx.beginPath();                      // the corner grip: drag it to resize
     for (const k of [4, 8, 12]) { ctx.moveTo(bx + w - 2, by + h - 2 - k); ctx.lineTo(bx + w - 2 - k, by + h - 2); } ctx.stroke();
+    if (!light && !clean && noteSel.has(nt)) { ctx.strokeStyle = P.ink || "#1a9fff"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.strokeRect(bx - 4, by - 4, w + 8, h + 8); ctx.setLineDash([]); }   // picked (Shift + click): a dashed outline, on screen only
     out.push({ nt, bx, by, w, h, ax, ay });
   }
   if (odoBusy && !odoRaf) odoRaf = requestAnimationFrame(() => { odoRaf = 0; redraw(); });   // keep rolling until every new note has settled
   odoBusy = false;
   return out;
 }
+const noteSel = new Set();                       // the notes picked with Shift + click: they move together
+const pickedBoxes = () => noteBoxes.filter(b => noteSel.has(b.nt));
 const ODO_MS = 1500; let odoBusy = false, odoRaf = 0;
 function odoText(text, x, y, t, lh) {            // draw text with each digit rolling up from 0, the right-hand ones spinning fastest, like an odometer
   const e = 1 - Math.pow(1 - Math.max(0, t), 3), chars = [...text], nd = chars.filter(c => c >= "0" && c <= "9").length;
@@ -2733,7 +2882,7 @@ function anchorAt(e) {                          // a data point close to the poi
   return best || { ax: view.a + (mx - G.L) / G.pw * (view.b - view.a), ay: G.hi - (my - G.T) / G.ph * (G.hi - G.lo) };
 }
 const rightClick = e => {
-  const b = noteHit(e); if (b) return openNotePop(e, { note: b.nt });                  // on a note: edit it
+  const b = noteHit(e); if (b) return noteSel.has(b.nt) ? openGroupMenu(e) : openNotePop(e, { note: b.nt });   // on a note: edit it; on a picked one: the group menu
   const a = anchorAt(e); if (!a) return;
   const rk = rangeUnder(xAt(e));
   if (a.s || rk >= 0) openCtx(e, a, rk); else openNotePop(e, a);                      // on a curve or a range: a small menu; on empty graph: a free note
@@ -2775,6 +2924,17 @@ function stackNotes(list) {                      // new notes go in one tidy col
   if (!best) best = { x: fitX(right + 28), y: Math.min(Math.max(cy - H / 2, lo), hi) };      // the plot is full of notes: just put it by the dots
   let y = best.y; list.forEach((nt, i) => { nt.ox = Math.round(best.x - pts[i].x); nt.oy = Math.round(y - pts[i].y); y += sz[i].h + GAP; });
 }
+function sideNotes(side) {                       // stack the picked notes in one column at the left or right edge, top to bottom as they are now
+  const list = pickedBoxes().sort((p, q) => p.by - q.by); if (!list.length) return;
+  const GAP = 8, W = Math.max(...list.map(b => b.w)), H = list.reduce((t, b) => t + b.h, 0) + GAP * (list.length - 1);
+  const x = side === "left" ? G.L + 8 : Math.max(G.L + 8, G.L + G.pw - W - 8), lo = G.T + 8, hi = Math.max(lo, G.T + G.ph - H - 8);
+  const others = noteBoxes.filter(b => !noteSel.has(b.nt)), want = Math.min(Math.max(list[0].by, lo), hi);
+  let y = null;                                  // the free spot nearest the height they are at now, off the other notes
+  for (let t = lo; t <= hi; t += 4) if (!others.some(b => x < b.bx + b.w + GAP && x + W + GAP > b.bx && t < b.by + b.h + GAP && t + H + GAP > b.by) && (y === null || Math.abs(t - want) < Math.abs(y - want))) y = t;
+  if (y === null) y = want;
+  for (const b of list) { b.nt.ox = Math.round(x - b.ax); b.nt.oy = Math.round(y - b.ay); y += b.h + GAP; }
+  redraw(true);
+}
 const ctxm = $("ctxMenu");
 const closeCtx = () => { ctxm.hidden = true; };
 function openCtx(e, a, rk = -1) {                // the right-click menu for a curve and/or a highlighted range
@@ -2799,10 +2959,22 @@ function openCtx(e, a, rk = -1) {                // the right-click menu for a c
     if (many) item("Hide “" + s.name + "”", () => { s.box.checked = false; draw(); });
     else item("Remove “" + s.ds.fname + "” from the graph", () => dropFile(s.ds));
   }
+  placeCtx(e);
+}
+function placeCtx(e) {                           // show the small menu by the pointer, kept on the screen
   ctxm.hidden = false;
   ctxm.style.left = Math.max(8, Math.min(e.clientX + 6, innerWidth - ctxm.offsetWidth - 8)) + "px";
   ctxm.style.top = Math.max(8, Math.min(e.clientY + 6, innerHeight - ctxm.offsetHeight - 8)) + "px";
 }
+function openGroupMenu(e) {                      // right-click on a picked note
+  const k = pickedBoxes().length; ctxm.innerHTML = "";
+  const head = document.createElement("div"); head.className = "ctxhead"; head.textContent = k + (k === 1 ? " note picked" : " notes picked"); ctxm.append(head);
+  for (const [text, fn] of [["Stack on the left side", () => sideNotes("left")], ["Stack on the right side", () => sideNotes("right")], ["Unselect", () => { noteSel.clear(); redraw(true); }]]) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.onclick = () => { closeCtx(); fn(); }; ctxm.append(b);
+  }
+  placeCtx(e);
+}
+addEventListener("keydown", e => { if (e.key === "Escape" && noteSel.size && ctxm.hidden && pop.hidden) { noteSel.clear(); redraw(true); } });
 addEventListener("keydown", e => { if (e.key === "Escape") closeCtx(); });
 addEventListener("pointerdown", e => { if (!ctxm.hidden && !ctxm.contains(e.target)) closeCtx(); }, true);
 function dragDot(e, b) {                        // left-drag the dot: it slides along its own curve (or anywhere, for a free note) and the X / Y readout follows
@@ -2825,12 +2997,17 @@ function dragGrip(e, b) {                       // left-drag the corner: change 
   const up = () => { cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up); cv.removeEventListener("pointercancel", up); drag = false; redraw(true); };
   cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
 }
-function dragNote(e, b) {                       // left-drag a note: the box moves, the line follows
+function dragNote(e, b) {                       // left-drag a note: the box moves, the line follows. Picked notes all move together
+  if (e.shiftKey) { noteSel.has(b.nt) ? noteSel.delete(b.nt) : noteSel.add(b.nt); redraw(true); if (!noteSel.has(b.nt)) return; b = { ...b, part: "box" }; }   // Shift + click: pick it, or let it go
+  else if (noteSel.size && !noteSel.has(b.nt)) { noteSel.clear(); redraw(true); }          // grabbing a note that is not in the group lets the group go
   if (b.part === "dot") return dragDot(e, b);
   if (b.part === "grip") return dragGrip(e, b);
   cv.setPointerCapture(e.pointerId); drag = true; hov = null;
-  const nt = b.nt, sx = e.clientX, sy = e.clientY, o0x = b.bx - b.ax, o0y = b.by - b.ay;
-  const move = ev => { nt.ox = o0x + ev.clientX - sx; nt.oy = o0y + ev.clientY - sy; redraw(); };
+  const sx = e.clientX, sy = e.clientY, grp = (noteSel.has(b.nt) ? pickedBoxes() : [b]).map(q => ({ ...q }));
+  const x0 = Math.min(...grp.map(q => q.bx)), x1 = Math.max(...grp.map(q => q.bx + q.w)), y0 = Math.min(...grp.map(q => q.by)), y1 = Math.max(...grp.map(q => q.by + q.h));
+  const move = ev => {                           // the group stops at the edge as one piece, so its spacing never changes
+    const dx = Math.max(2 - x0, Math.min(ev.clientX - sx, G.W - 2 - x1)), dy = Math.max(2 - y0, Math.min(ev.clientY - sy, G.H - 2 - y1));
+    for (const q of grp) { q.nt.ox = q.bx - q.ax + dx; q.nt.oy = q.by - q.ay + dy; } redraw(); };
   const up = () => { cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up); cv.removeEventListener("pointercancel", up); drag = false; redraw(true); };
   cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
 }
@@ -2986,6 +3163,7 @@ cv.addEventListener("pointerdown", e => {
   const xb = xBtnAt(e); if (xb >= 0) { ranges[xb] = null; shown[xb] = true; return draw(); }   // the X on a range removes it
   const ok = okBtnAt(e); if (ok >= 0) return acceptRange(ok);           // the check mark keeps it
   const nh = noteHit(e); if (nh) return dragNote(e, nh);               // grab a note to move it
+  const letGo = noteSel.size > 0; if (letGo) { noteSel.clear(); redraw(true); }   // a press anywhere else lets the picked notes go
   const mh = measHit(e); if (mh) { if (mh.part === "x") { lines = lines.filter(x => x !== mh.l); renderLines(); return draw(); } return dragMeas(e, mh); }   // a measurement: its X removes it, its label drags
   const pc = picAt(e); if (pc) { if (pc.part === "x") { pics.splice(pc.i, 1); picHov = -1; return draw(); } if (pc.part === "cal") return calStart(pc.i); if (pc.part === "op") { const p = pics[pc.i], o = p.op ?? 1; p.op = o > .8 ? .75 : o > .55 ? .5 : o > .3 ? .25 : 1; say("Picture shown at " + Math.round(p.op * 100) + "%. Scroll over it to fine-tune."); return redraw(); } return dragPic(e, pc); }   // or a pasted picture
   cv.setPointerCapture(e.pointerId); drag = true; hov = null;
@@ -2994,7 +3172,7 @@ cv.addEventListener("pointerdown", e => {
   const move = ev => { if (Math.abs(ev.clientX - sx) > 4) moved = true;
     if (moved) { const a = snap(x0, ev), b = snap(xAt(ev), ev); if (a !== b) { ranges[cur] = { a: Math.min(a, b), b: Math.max(a, b) }; shown[cur] = true; dragged[cur] = true; redraw(true); } } };
   const up = () => { cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up); cv.removeEventListener("pointercancel", up);
-    drag = false; if (!moved && hit >= 0) zoomTo(hit); else redraw(true); };   // a click (not a drag) on a band zooms to it
+    drag = false; if (!moved && hit >= 0 && !letGo) zoomTo(hit); else redraw(true); };   // a click (not a drag) on a band zooms to it
   cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
 });
 
@@ -3008,7 +3186,8 @@ function resetView() {                           // Reset view button and double
 $("reset").onclick = resetView;
 cv.addEventListener("dblclick", e => { if (dTab === "draw" && !signalMode) { const h = shapeAt(cvXY(e)); if (h && h.t === "text") editText(h); return; }   // Draw tab: double-click text to change it (no view reset, so quick clicks don't jump the graph)
   const m = measHit(e); if (m) { delete m.l.ox; delete m.l.oy; return redraw(true); }   // double-click a measurement's label: back to its own spot
-  const b = noteHit(e); if (b && b.part === "grip") { delete b.nt.bw; return redraw(true); } b ? openNotePop(e, { note: b.nt }) : resetView(); });   // double-click the corner: automatic width again
+  const b = noteHit(e); if (b && e.shiftKey) return;   // quick Shift + clicks only pick notes
+  if (b && b.part === "grip") { delete b.nt.bw; return redraw(true); } b ? openNotePop(e, { note: b.nt }) : resetView(); });   // double-click the corner: automatic width again
 for (const id of ["xmin", "xmax"]) $(id).addEventListener("input", () => { if (view) { view = baseView(); zoomed = false; draw(); } });   // typed X limits apply right away
 for (const id of ["fNone", "fBand", "fLwp", "fSwp", "fAr", "fNotch", "fShow", "kT", "kR", "style", "pts", "title", "spec", "ymin", "ymax", "m1", "m2", "lv1", "lv2", "dec", "anShow", "anReport"]) for (const ev of ["input", "change"]) $(id).addEventListener(ev, draw);
 // ---------- 5b. MODIFY TAB: shift and smooth, per scan ----------
@@ -3140,7 +3319,7 @@ function showTab(id, remember = true) {
   dTab = id; if (id !== "draw") { closeText(true); dsel = dHov = null; }   // leaving Draw: finish any text being typed
   TABS.forEach(b => { const on = b.dataset.tab === id; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.dataset.tab !== id);
-  $("modside").hidden = id !== "modify"; document.querySelector(".plotrow").classList.toggle("modon", id === "modify");   // Shift, Smooth and Temperature live beside the graph
+  $("modside").hidden = id !== "modify"; $("playside").hidden = id !== "play"; document.querySelector(".plotrow").classList.toggle("modon", id === "modify" || id === "play");   // Shift, Smooth and Temperature live beside the graph
   draw();
   $("xlim").style.visibility = $("ylim").style.visibility = id === "modify" ? "" : "hidden";   // X and Y min / max only show on the Modify tab
   $("notesBox").style.display = $("notesBox").nextElementSibling.style.display = id === "data" ? "" : "none";   // Conditions (and the tip under them) only on the Data tab (their space stays reserved so nothing shifts)
@@ -4323,6 +4502,7 @@ $("fxStamp").onclick = fxStamp;
 $("fxPng").onclick = () => {                     // the graph and any show running over it, in one picture
   if (!view) return playSay("Load a scan first.");
   const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
+  if (noteSel.size) { noteSel.clear(); render(); }   // no pick outlines in the picture
   const x = c.getContext("2d"); x.drawImage(cv, 0, 0); if (!fxc.hidden) x.drawImage(fxc, 0, 0, c.width, c.height);
   c.toBlob(b => { if (b) saveAs(b, shortName(files[0].fname) + " play.png"); }, "image/png");
 };
@@ -4356,6 +4536,12 @@ function garble(text) {                          // the same words always come o
 const realFill = ctx.fillText.bind(ctx); ctx.fillText = (t, ...a) => metal ? metalText(garble(t), ...a) : realFill(garble(t), ...a);   // the graph's own lettering
 // ----- Death metal: the lettering as a band logo, a gothic letter stretched tall with thorns and roots growing off it -----
 const METAL = new Map(), METAL_FONT = '"Old English Text MT", "Engravers Old English", "Blackadder ITC", "Chiller", fantasy, serif';
+function metalThorn(g, rnd, px, py, ang, len, wid, depth) {   // a tapering, slightly curved spike, sometimes forking like a root
+  const bend = (rnd() - .5) * .9, ex = px + Math.cos(ang) * len, ey = py + Math.sin(ang) * len, mx = px + Math.cos(ang + bend) * len * .55, my = py + Math.sin(ang + bend) * len * .55;
+  const nx = -Math.sin(ang) * wid, ny = Math.cos(ang) * wid;
+  g.beginPath(); g.moveTo(px + nx, py + ny); g.quadraticCurveTo(mx + nx * .4, my + ny * .4, ex, ey); g.quadraticCurveTo(mx - nx * .4, my - ny * .4, px - nx, py - ny); g.fill();
+  if (depth < 2 && rnd() < .35 + .3 * metal) { const k = .35 + rnd() * .35; metalThorn(g, rnd, px + (ex - px) * k, py + (ey - py) * k, ang + (rnd() < .5 ? -1 : 1) * (.5 + rnd() * .5), len * (.35 + rnd() * .3), wid * .55, depth + 1); }
+}
 function metalText(t, x, y, maxW) {
   t = String(t); if (!t.trim()) return;
   const key = [t, ctx.font, String(ctx.fillStyle), ctx.textAlign, ctx.textBaseline, metal].join("|");
@@ -4376,12 +4562,7 @@ function metalText(t, x, y, maxW) {
     const ink = (px, py) => px >= 0 && py >= 0 && px < W && py < c.height && im[(py * W + px) * 4 + 3] > 128;
     for (let py = 1; py < c.height - 1; py += 2) for (let px = 1; px < W - 1; px += 2)
       if (ink(px, py)) { const up = !ink(px, py - 2), dn = !ink(px, py + 2), lf = !ink(px - 2, py), rt = !ink(px + 2, py); if (up || dn || lf || rt) edges.push([px, py, up ? -1 : dn ? 1 : 0, lf ? -1 : rt ? 1 : 0]); }
-    const thorn = (px, py, ang, len, wid, depth) => {   // a tapering, slightly curved spike, sometimes forking like a root
-      const bend = (rnd() - .5) * .9, ex = px + Math.cos(ang) * len, ey = py + Math.sin(ang) * len, mx = px + Math.cos(ang + bend) * len * .55, my = py + Math.sin(ang + bend) * len * .55;
-      const nx = -Math.sin(ang) * wid, ny = Math.cos(ang) * wid;
-      g.beginPath(); g.moveTo(px + nx, py + ny); g.quadraticCurveTo(mx + nx * .4, my + ny * .4, ex, ey); g.quadraticCurveTo(mx - nx * .4, my - ny * .4, px - nx, py - ny); g.fill();
-      if (depth < 2 && rnd() < .35 + .3 * metal) { const k = .35 + rnd() * .35; thorn(px + (ex - px) * k, py + (ey - py) * k, ang + (rnd() < .5 ? -1 : 1) * (.5 + rnd() * .5), len * (.35 + rnd() * .3), wid * .55, depth + 1); }
-    };
+    const thorn = (...q) => metalThorn(g, rnd, ...q);
     const n = Math.min(edges.length, Math.round(t.length * (2 + 14 * metal * metal) + 3));
     for (let j = 0; j < n; j++) {
       const [px, py, vy, vx] = edges[Math.floor(rnd() * edges.length)];
@@ -4413,7 +4594,7 @@ function cursedLogo() {                          // the logo with its blue lette
 }
 function setGib(s, z) {
   slop = s; zal = z; $("fxSlop").value = Math.round(s * 100); $("fxZal").value = Math.round(z * 100);
-  $("fxSlopV").textContent = !s ? "Normal" : s === 1 ? "Extreme" : Math.round(s * 100) + " %";
+  $("fxSlopV").textContent = Math.round(s * 100) + " %"; $("fxZalV").textContent = Math.round(z * 100) + " %";
   if (s || z) fxOn = true; else $("printLogo").src = cleanLogo;
   if (view) draw();
 }
@@ -4431,7 +4612,7 @@ for (const id of ["fxSlop", "fxZal"]) $(id).oninput = () => {
   playSay(slop || zal ? "Use the Keep it buttons to put it on paper." : "Real letters are back.");
 };
 
-function setMetal(v) { metal = v; $("fxMetal").value = Math.round(v * 100); if (v) fxOn = true; if (view) draw(); }
+function setMetal(v) { metal = v; $("fxMetal").value = Math.round(v * 100); $("fxMetalV").textContent = Math.round(v * 100) + " %"; if (v) fxOn = true; if (view) draw(); }
 $("fxMetal").oninput = () => {
   if (!view) { setMetal(0); return playSay("Load a scan first."); }
   setMetal(Number($("fxMetal").value) / 100);

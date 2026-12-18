@@ -6,7 +6,7 @@ plot.html is the Portion Plotter: one file, about 5,150 lines. This map says whi
 - **Ctrl+G**, type a line number, Enter.
 - **Ctrl+F**, type the **search words** from the tables below. This always works, even after the file changes and the line numbers drift.
 
-Line numbers are as of December 17, 2026.
+Line numbers are as of December 17, 2026. The Play tab moved on December 18, so lines after about 650 are now up to 100 lines off: use the search words there.
 
 ---
 
@@ -71,7 +71,7 @@ So to follow one thing across the file, Ctrl+F its name.
 | 931 – 937 | **Export tab.** | `data-tab="export"` |
 | 938 – 974 | **Image to Text tab.** | `data-tab="ocr"` |
 | 975 – 995 | **Tips tab**, including the keyboard shortcut list. | `data-tab="tips"` |
-| 996 – 1036 | **Play tab** (the hidden fun tab: effects, Death metal, screensavers). | `data-tab="play"` |
+| 663 – 710 | **Play tab** (the hidden fun tab). It sits beside the graph, right after Modify's Shift and Smooth boxes. | `id="playside"` |
 | 1037 – 1100 | **Side column and report boxes:** Filter I.D., Filter Data, notes. | `id="sideCol"` |
 | 1102 | **Reference data** for the Reference tab (substrate numbers). One huge line. | `id="libdata"` |
 | 1103 – 1264 | **Sample scan:** the demo data behind "try the sample". | `id="sampledata"` |
