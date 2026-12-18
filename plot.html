@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plot a CSV</title>
 <script>if (window.parent !== window) document.documentElement.classList.add("insuite");   // shown inside the Thin Film Suite (thin_film/index.html)
-let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic", "win95", "filmwiz", "mac", "retro"].includes(t)) document.documentElement.dataset.theme = t; else if (["xmas", "hanukkah"].includes(t)) { document.documentElement.dataset.fest = t; if (t === "xmas") document.documentElement.dataset.theme = "light"; } else if (t !== "dark") document.documentElement.dataset.theme = "light";</script>
+let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic", "win95", "filmwiz", "mac", "retro", "scifi", "panel"].includes(t)) document.documentElement.dataset.theme = t; else if (["xmas", "hanukkah"].includes(t)) { document.documentElement.dataset.fest = t; if (t === "xmas") document.documentElement.dataset.theme = "light"; } else if (t !== "dark") document.documentElement.dataset.theme = "light";</script>
 <style>
   :root { --bg: #1b2838; --panel: #16202d; --line: #2a3a4d; --text: #c6d4df; --muted: #8f98a0; --accent: #1a9fff; --strong: #fff; }
   * { box-sizing: border-box; margin: 0; }
@@ -127,8 +127,12 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     #app[data-rpt=wide] #printFields .pbox { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
     #app[data-rpt=wide] #printFields h4 { grid-column: 1 / -1; font-size: 12px; padding: .8mm 0; }
     #app[data-rpt=wide] #printFields .pfr { padding: .7mm 2mm; border-top: 1px solid #ddd; } #app[data-rpt=wide] #printFields .v { font-size: 11px; }
+    #app[data-rpt=graph] { grid-template-columns: minmax(0, 1fr); }   /* Graph only: the logo, then the graph across the whole page, nothing else */
+    #app[data-rpt=graph] :is(#sideCol, #printTables, #printData) { display: none !important; }
+    #app[data-rpt=graph] #printLegend { grid-column: 1 / -1; }
   }
-  .plotrow { display: grid; grid-template-columns: 1fr 15rem; gap: .8rem; align-items: start; }   /* graph on the left, tips down the right */
+  .plotrow { display: grid; grid-template-columns: minmax(0, 1fr) 16rem; gap: .8rem; align-items: start; }   /* graph on the left, tips down the right; the same width on every tab, so the graph never moves */
+  @media screen { html { scrollbar-gutter: stable; } }   /* room for the scrollbar is always kept, so a short tab doesn't slide the page sideways */
   .livedata { display: grid; gap: .3rem; margin-bottom: .9rem; font-size: .85rem; }   /* the scan's report numbers, beside the graph */
   .livedata .ldhead { display: grid; gap: .3rem; } .livedata .ldhead b { font-weight: 600; color: var(--strong); } .livedata select { width: 100%; max-width: 100%; padding: .25rem .4rem; font-size: .82rem; }
   #ldBody { overflow-y: auto; } .ldcurve { display: flex; gap: .4rem; align-items: baseline; margin-top: .7rem; font-weight: 600; color: var(--strong); overflow-wrap: anywhere; } .ldcurve:first-child { margin-top: .2rem; } .ldcurve .sw { flex: none; }   /* one heading per curve */
@@ -191,9 +195,9 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .modform .ml { font-weight: 600; text-align: right; } .modform .mf { display: flex; align-items: center; gap: .4rem; }
   .modbtns { display: flex; align-items: center; gap: .5rem; margin-top: auto; flex-wrap: wrap; } .modbtns .note { font-size: .85rem; }
   #ctSl { width: 7.5rem; vertical-align: middle; } #ctNote { white-space: pre-line; }
-  .plotrow.modon { grid-template-columns: 1fr 18rem; }   /* Modify tab: Shift, Smooth and Temperature sit beside the graph, so you see the data while you change it */
+  /* Modify tab: Shift, Smooth and Temperature sit beside the graph in the same column, so you see the data while you change it */
   #modside { grid-template-columns: minmax(0, 1fr); margin-bottom: .9rem; } #modside[hidden] { display: none; }
-  #modside .modcard { padding: .55rem .7rem; gap: .45rem; } #modside .modcard input.unit { width: 3.6rem; padding: .3rem .4rem; } #modside #ctSl { width: 6.5rem; }
+  #modside .modcard { padding: .55rem .7rem; gap: .45rem; } #modside .modcard input.unit { width: 3.6rem; padding: .3rem .4rem; } #modside #ctSl { width: 6rem; }
   #modside .modform { gap: .35rem .5rem; } #modside .modbtns .note { font-size: .8rem; } #modside .help::after { left: auto; right: 0; }   /* tips open leftward, over the graph, not off the screen */
   .modcard .controls { gap: .4rem .7rem; } .modcard input.unit { width: 4.2rem; padding: .35rem .5rem; } .modcard button { padding: .4rem .7rem; }
   .help { position: relative; display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font-size: .8rem; font-weight: 600; cursor: help; }
@@ -223,6 +227,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .mpop { width: 18rem; }
   .ctxmenu { position: fixed; z-index: 60; display: grid; min-width: 15rem; max-width: 26rem; padding: .3rem; background: #0e141b; border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 10px 28px #000b; }
   .ctxmenu button { text-align: left; background: transparent; padding: .5rem .8rem; border-radius: 5px; }
+  .ctxmenu .ctxhead { padding: .3rem .8rem .15rem; font-size: .78rem; font-weight: 700; opacity: .7; } .ctxmenu hr { border: 0; border-top: 1px solid currentColor; opacity: .25; margin: .25rem .4rem; }   /* a range's menu: a small heading, and a line before the curve's own choices */
   .anfont { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; } .anfont label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; } .anfont select { padding: .25rem .4rem; }
   .anfont .sw2 { width: 1.35rem; height: 1.35rem; padding: 0; border-radius: 50%; border: 2px solid transparent; } .anfont .sw2.on { border-color: #fff; box-shadow: 0 0 0 2px #0e141b inset; }
   .anfont .auto { padding: .1rem .55rem; } .anfont .auto.on { background: #ffffff33; }
@@ -439,6 +444,79 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     :root[data-theme=retro] .chip { background: #000; border: 1px solid #1f7a1f; }
     :root[data-theme=retro] .anpop, :root[data-theme=retro] .ctxmenu, :root[data-theme=retro] .rptdlg { color: #33ff33; background: #000; border: 1px solid #33ff33; border-radius: 0; box-shadow: 0 0 14px #33ff3355; }
     :root[data-theme=retro] .help::after { background: #000; color: #33ff33; border-radius: 0; }
+
+    /* ---- Sci-fi: a black-and-white tech poster. Thin white lines, cut corners, corner brackets, wide capital lettering ---- */
+    :root[data-theme=scifi] { --bg: #000; --panel: #050505; --line: #ffffff4d; --text: #e9e9e9; --muted: #9b9b9b; --accent: #fff; --strong: #fff;
+      --cut: 8px; --brk: linear-gradient(#fff, #fff); }
+    :root[data-theme=scifi] body { font: 14px/1.5 Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; background: #000 radial-gradient(#ffffff26 1px, transparent 1.3px) 0 0 / 22px 22px; }
+    :root[data-theme=scifi] :is(.pagehead, .card, .modcard, .anpop, .ctxmenu, .rptdlg, .setbox) { border: 1px solid #ffffff40; border-radius: 0; box-shadow: none; background-color: #050505;   /* bracket marks on every corner, like the poster's frames */
+      background-image: var(--brk), var(--brk), var(--brk), var(--brk), var(--brk), var(--brk), var(--brk), var(--brk);
+      background-repeat: no-repeat; background-size: 16px 2px, 2px 16px, 16px 2px, 2px 16px, 16px 2px, 2px 16px, 16px 2px, 2px 16px;
+      background-position: left -1px top -1px, left -1px top -1px, right -1px top -1px, right -1px top -1px, left -1px bottom -1px, left -1px bottom -1px, right -1px bottom -1px, right -1px bottom -1px; }
+    :root[data-theme=scifi] .modcard { background-size: 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px; }
+    :root[data-theme=scifi] #pageLogo { filter: grayscale(1) invert(1) brightness(1.6); }
+    :root[data-theme=scifi] .home { color: #fff; letter-spacing: .12em; text-transform: uppercase; }
+    :root[data-theme=scifi] :is(h1, h3, h4, .bar b, .modtitle b, legend, caption) { color: #fff; text-transform: uppercase; letter-spacing: .16em; font-weight: 600; }
+    :root[data-theme=scifi] .panel .bar > b::before, :root[data-theme=scifi] .modtitle b::before { content: "// "; color: #777; letter-spacing: 0; }
+    :root[data-theme=scifi] button { color: #fff; background-color: transparent; border: 1px solid #fff; border-radius: 0; text-transform: uppercase; letter-spacing: .09em; font-size: .78rem; padding: .45rem .9rem;
+      clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));   /* cut corners: top left and bottom right */
+      background-image: linear-gradient(135deg, transparent 5.2px, #fff 5.2px 6.6px, transparent 6.6px), linear-gradient(315deg, transparent 5.2px, #fff 5.2px 6.6px, transparent 6.6px);   /* the edge along each cut */
+      background-size: var(--cut) var(--cut); background-position: left top, right bottom; background-repeat: no-repeat; }
+    :root[data-theme=scifi] button:hover:not(:disabled) { color: #000; background-color: #fff; }
+    :root[data-theme=scifi] button:disabled { opacity: .35; }
+    :root[data-theme=scifi] button.slot { border-color: var(--c); background-image: none; } :root[data-theme=scifi] button.slot.on, :root[data-theme=scifi] button.slot.on:hover:not(:disabled) { color: #000; background-color: var(--c); }
+    :root[data-theme=scifi] .ctxmenu button, :root[data-theme=scifi] .anfont button { border: 0; background-image: none; clip-path: none; }
+    :root[data-theme=scifi] .tabs { gap: 4px; border-bottom: 1px solid #fff; }
+    :root[data-theme=scifi] .tab { border: 0; background: #161616; background-image: none; color: #bbb; padding: .5rem 1.3rem; clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 100%, 0 100%); }   /* angled tabs */
+    :root[data-theme=scifi] .tab:hover:not(:disabled) { background: #333; color: #fff; }
+    :root[data-theme=scifi] .tab.on, :root[data-theme=scifi] .tab.on:hover:not(:disabled) { background: #fff; color: #000; }
+    :root[data-theme=scifi] :is(select, input[type=text], #notes, .octa, .anpop textarea) { color: #fff; background: #000; border: 1px solid #ffffff59; border-radius: 0; }
+    :root[data-theme=scifi] :is(select, input[type=text], #notes, .octa):focus { outline: none; border-color: #fff; box-shadow: 0 0 0 1px #fff; }
+    :root[data-theme=scifi] :is(input[type=checkbox], input[type=radio], input[type=range]) { accent-color: #fff; }
+    :root[data-theme=scifi] canvas { border: 1px solid #ffffff59; border-radius: 0; }
+    :root[data-theme=scifi] .readout { background: #000; border: 1px solid #ffffff40; border-radius: 0; letter-spacing: .06em; }
+    :root[data-theme=scifi] th { color: #fff; background: #111; letter-spacing: .14em; } :root[data-theme=scifi] td { border-top-color: #ffffff26; }
+    :root[data-theme=scifi] :is(.chip, .drop) { background: #000; border: 1px solid #ffffff40; border-radius: 0; }
+    :root[data-theme=scifi] .ic { filter: grayscale(1) brightness(2.2); } :root[data-theme=scifi] :is(button:hover:not(:disabled), .tab.on) .ic { filter: grayscale(1) brightness(0); }   /* white icons; black on a lit button */
+    :root[data-theme=scifi] .help { border-radius: 0; border-color: #fff; color: #fff; }
+    :root[data-theme=scifi] .help::after { background: #000; color: #fff; border: 1px solid #fff; border-radius: 0; }
+
+    /* ---- Control panel: a flat retro instrument console. Teal, coral and cream; chunky keys that press in, rocker-switch tabs, screw heads ---- */
+    :root[data-theme=panel] { --bg: #3f4d55; --panel: #efe7d3; --line: #2f3b42; --text: #26323a; --muted: #5b6970; --accent: #e8604c; --strong: #1c262c;
+      --teal: #5fa8a0; --coral: #f08a72; --cream: #f6efdc; --ink: #2f3b42; --screw: radial-gradient(circle, #8d999f 0 2.5px, #2f3b42 2.6px 3.6px, transparent 3.7px); }
+    :root[data-theme=panel] body { font: 600 14px/1.5 "Segoe UI Rounded", "Segoe UI", system-ui, sans-serif; color: var(--text); background: #3f4d55 repeating-linear-gradient(90deg, #ffffff06 0 2px, transparent 2px 6px); }
+    :root[data-theme=panel] .pagehead { background: #556770; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 #222c31; }
+    :root[data-theme=panel] #pageLogo { background: var(--cream); padding: .2rem .6rem; border: 2px solid var(--ink); border-radius: 10px; }
+    :root[data-theme=panel] .home { color: var(--cream); } :root[data-theme=panel] .home:hover { color: var(--coral); }
+    :root[data-theme=panel] :is(.card, .rptdlg, .setbox) { background-color: var(--panel); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 6px 0 #222c31;
+      background-image: var(--screw), var(--screw), var(--screw), var(--screw); background-repeat: no-repeat; background-size: 10px 10px;   /* a screw in each corner */
+      background-position: 7px 7px, calc(100% - 7px) 7px, 7px calc(100% - 7px), calc(100% - 7px) calc(100% - 7px); }
+    :root[data-theme=panel] .modcard { background: #e4dbc3; border: 2px solid var(--ink); border-radius: 12px; box-shadow: inset 0 3px 0 #0000001a; }
+    :root[data-theme=panel] :is(h1, h3, h4, .bar b, .modtitle b, legend) { color: var(--strong); font-weight: 800; letter-spacing: .02em; }
+    :root[data-theme=panel] button { color: var(--strong); background: var(--teal); border: 2px solid var(--ink); border-radius: 10px; font-weight: 700; padding: .42rem .9rem .5rem;
+      box-shadow: inset 0 -4px 0 #00000033, 0 3px 0 var(--ink); transition: transform .06s, box-shadow .06s; }   /* a chunky key standing up off the panel */
+    :root[data-theme=panel] .bar > button:nth-of-type(3n+2), :root[data-theme=panel] .modbtns > button:nth-of-type(2n) { background: var(--coral); }
+    :root[data-theme=panel] .bar > button:nth-of-type(3n) { background: var(--cream); }
+    :root[data-theme=panel] button:hover:not(:disabled) { filter: brightness(1.08); }
+    :root[data-theme=panel] button:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 -1px 0 #00000033, 0 0 0 var(--ink); }   /* pressed in */
+    :root[data-theme=panel] button:disabled { opacity: .45; }
+    :root[data-theme=panel] button.slot { background: var(--cream); border-color: var(--ink); box-shadow: inset 0 -4px 0 var(--c), 0 3px 0 var(--ink); }
+    :root[data-theme=panel] button.slot.on, :root[data-theme=panel] button.slot.on:hover:not(:disabled) { background: var(--c); color: var(--strong); transform: translateY(2px); box-shadow: inset 0 2px 3px #0005, 0 1px 0 var(--ink); }
+    :root[data-theme=panel] .ctxmenu button, :root[data-theme=panel] .anfont button { box-shadow: none; border: 0; background: transparent; transform: none; }
+    :root[data-theme=panel] .ctxmenu button:hover:not(:disabled) { background: var(--teal); }
+    :root[data-theme=panel] .tabs { gap: 6px; border-bottom: 3px solid var(--ink); padding-bottom: 6px; }
+    :root[data-theme=panel] .tab { background: var(--cream); color: var(--strong); border: 2px solid var(--ink); border-radius: 999px; padding: .38rem 1.05rem .45rem; box-shadow: inset 0 -4px 0 #0000001f, 0 3px 0 var(--ink); }   /* rocker switches */
+    :root[data-theme=panel] .tab.on, :root[data-theme=panel] .tab.on:hover:not(:disabled) { background: var(--coral); border-color: var(--ink); transform: translateY(3px); box-shadow: inset 0 3px 4px #0000004d, 0 0 0 var(--ink); }
+    :root[data-theme=panel] :is(select, input[type=text], #notes, .octa, .anpop textarea) { color: var(--strong); background: #fbf8ef; border: 2px solid var(--ink); border-radius: 8px; box-shadow: inset 0 2px 0 #0000001a; }
+    :root[data-theme=panel] :is(select, input[type=text], #notes, .octa):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #f08a7255; }
+    :root[data-theme=panel] :is(input[type=checkbox], input[type=radio], input[type=range]) { accent-color: #3d8c86; }
+    :root[data-theme=panel] canvas { border: 3px solid var(--ink); border-radius: 12px; }
+    :root[data-theme=panel] .readout { color: #d3efe9; background: #2f4f55; border: 2px solid var(--ink); border-radius: 8px; font-family: Consolas, monospace; box-shadow: inset 0 2px 6px #0007; }   /* an LCD display */
+    :root[data-theme=panel] th { color: var(--cream); background: #556770; } :root[data-theme=panel] td { border-top-color: #2f3b4233; }
+    :root[data-theme=panel] :is(.chip, .drop) { background: #fbf8ef; border: 2px solid var(--ink); border-radius: 10px; }
+    :root[data-theme=panel] :is(.anpop, .ctxmenu) { color: var(--strong); background: var(--cream); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 5px 0 #222c31; }
+    :root[data-theme=panel] .help { color: var(--cream); background: #3d8c86; border: 2px solid var(--ink); }
+    :root[data-theme=panel] .help::after { background: var(--cream); color: var(--strong); border: 2px solid var(--ink); border-radius: 10px; }
   }
 
   /* ---- Image to Text tab ---- */
@@ -449,7 +527,8 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .ocbar { height: 6px; border-radius: 99px; background: #ffffff22; overflow: hidden; } .ocbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
   .ocdrop.over { outline: 2px dashed var(--accent); outline-offset: 4px; }
   #ocStatus.err { color: #ff6b6b; }
-  /* ---- Picture to Scan tab ---- */
+  /* ---- Picture to Curve (opened from the Data tab) ---- */
+  .trsec { display: grid; gap: .5rem; margin: .4rem 0 .9rem; padding-top: .7rem; border-top: 1px solid var(--line); } .trsec[hidden] { display: none; }
   .trgrid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 1rem; align-items: start; } @media (max-width: 900px) { .trgrid { grid-template-columns: 1fr; } }
   .trwork { position: relative; display: grid; place-items: center; min-height: 9rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; overflow: hidden; }
   .trwork canvas { display: block; width: 100%; touch-action: none; cursor: crosshair; }
@@ -512,7 +591,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
 </head>
 <body>
 <main>
-  <div class="pagehead"><a id="logoLink" href="https://andovercorp.com" target="_blank" rel="noopener" title="Open andovercorp.com in a new tab"><img id="pageLogo" alt="Andover Corporation"></a><h1 class="srOnly">Plot a CSV</h1><span class="headr"><button type="button" id="tourBtn" title="A short demo that plays by itself: open scans, measure, shift, smooth and print">▶ Watch the demo</button><div class="settings"><button id="setBtn" type="button" aria-expanded="false" aria-controls="setBox">Settings</button><div id="setBox" class="setbox" role="dialog" aria-label="Settings" hidden><fieldset><legend>Theme</legend><label><input type="radio" name="theme" value="light"> Light</label><label><input type="radio" name="theme" value="dark"> Dark</label><label><input type="radio" name="theme" value="classic"> Classic</label><label><input type="radio" name="theme" value="win95"> Windows 95</label><label class="inSuite"><input type="radio" name="theme" value="filmwiz"> Film Wizard</label><label><input type="radio" name="theme" value="mac"> Mac</label><label><input type="radio" name="theme" value="retro"> Retro</label>
+  <div class="pagehead"><a id="logoLink" href="https://andovercorp.com" target="_blank" rel="noopener" title="Open andovercorp.com in a new tab"><img id="pageLogo" alt="Andover Corporation"></a><h1 class="srOnly">Plot a CSV</h1><span class="headr"><div class="settings"><button id="setBtn" type="button" aria-expanded="false" aria-controls="setBox">Settings</button><div id="setBox" class="setbox" role="dialog" aria-label="Settings" hidden><fieldset><legend>Theme</legend><label><input type="radio" name="theme" value="light"> Light</label><label><input type="radio" name="theme" value="dark"> Dark</label><label><input type="radio" name="theme" value="classic"> Classic</label><label><input type="radio" name="theme" value="win95"> Windows 95</label><label class="inSuite"><input type="radio" name="theme" value="filmwiz"> Film Wizard</label><label><input type="radio" name="theme" value="mac"> Mac</label><label><input type="radio" name="theme" value="retro"> Retro</label><label><input type="radio" name="theme" value="scifi"> Sci-fi</label><label><input type="radio" name="theme" value="panel"> Control panel</label>
         <label><input type="radio" name="theme" value="xmas"> Christmas</label>
         <label><input type="radio" name="theme" value="hanukkah"> Hanukkah</label></fieldset><fieldset><legend>Graph background</legend><label><input type="radio" name="gbg" value="gray"> Light gray</label><label><input type="radio" name="gbg" value="white"> White</label><label><input type="radio" name="gbg" value="black"> Black</label><label><input type="radio" name="gbg" value="paper"> Graph paper</label><label><input type="radio" name="gbg" value="engpad"> Engineering pad</label><label><input type="radio" name="gbg" value="blueprint"> Blueprint</label><label><input type="radio" name="gbg" value="scope"> Oscilloscope</label><label><input type="radio" name="gbg" value="theme"> Match the theme</label></fieldset><fieldset><legend>Graph hover</legend><label><input type="checkbox" id="hoverFlag"> Show the data flag on the graph (press F)</label></fieldset></div></div><a class="home" href="index.html">← Home</a></span></div>
 
@@ -582,7 +661,6 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       <button type="button" class="tab" role="tab" data-tab="specs">Specs</button>
       <button type="button" class="tab" role="tab" data-tab="export">Export</button>
       <button type="button" class="tab" role="tab" data-tab="ocr">Image to Text</button>
-      <button type="button" class="tab" role="tab" data-tab="trace">Picture to Scan</button>
       <button type="button" class="tab playtab" role="tab" data-tab="play" tabindex="-1" aria-hidden="true">Play</button>   <!-- an invisible easter egg: still clickable, just not seen -->
       <button type="button" class="tab" role="tab" data-tab="library">Reference</button>
       <button type="button" class="tab" role="tab" data-tab="tips">Tips</button>
@@ -625,12 +703,60 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       <div class="bar">
         <button type="button" id="openbtn">Open a CSV</button>
         <button type="button" id="addcsv" title="Draw another CSV on the same graph">Overlay another CSV</button><input type="file" id="file2" accept=".csv,.tsv,.txt,text/csv,text/plain" multiple hidden>
-        <button type="button" id="pastebtn" title="Copy cells in Excel first, then click here (or press Ctrl+V on this page)">Paste</button>
+        <button type="button" id="trShow" title="Turn a picture of a graph (a screenshot, a scanned page or a photo) into a curve" aria-expanded="false">Picture to Curve</button>
         <button type="button" id="clearbtn" title="Remove everything from the graph and start over">Clear graph</button>
         <input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/plain" multiple hidden>
         <span class="hint">…or drop a CSV file anywhere on this page, or copy cells in Excel and press Ctrl+V here. A screenshot pasted the same way goes onto the graph as a picture.</span>
       </div>
       <p id="msg" class="hint" role="status"></p>
+      <div class="trsec" id="trSec" hidden>   <!-- Picture to Curve: opened by its button on the Data tab -->
+      <div class="bar ocdrop" id="trDrop">
+        <button type="button" id="trChoose">Choose a picture</button>
+        <input type="file" id="trFile" accept="image/*" hidden>
+        <span class="hint">…or press Ctrl+V with a screenshot copied, or drop a picture on the page. A screenshot, a scanned page or a photo of a graph: the page finds the box, reads the numbers and units, and traces the curve. It all happens in your browser; nothing is uploaded.</span>
+      </div>
+      <div class="ocbar" id="trBar" hidden><i id="trBarFill"></i></div>
+      <p class="hint" id="trStatus" role="status"></p>
+      <div class="trgrid">
+        <div class="ocside">
+          <div class="trwork" id="trWork"><span class="hint" id="trHint">No picture yet.</span><canvas id="trCv" hidden></canvas></div>
+          <span class="hint" id="trRead">Point at the picture to read off its X and Y.</span>
+        </div>
+        <div class="ocside">
+          <div class="trbox"><b>1. The graph's box</b>
+            <span class="hint">The blue box should sit on the graph's frame. If not, drag its corners. Corners can go on any grid lines whose numbers you know; for a photo taken at an angle, put each corner on its own spot.</span>
+            <div class="controls">
+              <label class="txt">X at left <input type="text" id="trX0" inputmode="decimal"></label>
+              <label class="txt">X at right <input type="text" id="trX1" inputmode="decimal"></label>
+              <label class="txt">in <select id="trXu"><option value="nm">nm</option><option value="um">µm</option><option value="cm">cm⁻¹</option></select></label>
+            </div>
+            <div class="controls">
+              <label class="txt">Y at bottom <input type="text" id="trY0" inputmode="decimal"></label>
+              <label class="txt">Y at top <input type="text" id="trY1" inputmode="decimal"></label>
+              <label class="txt">as <select id="trYu"><option value="pct">% (0 to 100)</option><option value="frac">a fraction (0 to 1)</option><option value="od">O.D.</option></select></label>
+            </div>
+            <div class="bar"><button type="button" id="trAuto" disabled>Find it again</button></div>
+          </div>
+          <div class="trbox"><b>2. The curve</b>
+            <span class="hint">The pink line is what it traced. Wrong curve? Click on the right one. Something else got picked up? Turn on Rub out and drag over it.</span>
+            <div class="controls">
+              <label>Colour <span class="trsw" id="trSw"></span></label>
+              <label title="How close a colour must be to count as the curve">Match <input type="range" id="trTol" min="8" max="80" value="32"></label>
+              <label><input type="checkbox" id="trErase"> Rub out</label>
+              <button type="button" id="trUnerase" disabled>Undo rub out</button>
+            </div>
+          </div>
+          <div class="trbox"><b>3. Use it</b>
+            <div class="controls">
+              <label class="txt">Scan type <select id="trKind"><option value="T">Transmission</option><option value="R">Reflection</option></select></label>
+              <label class="txt">A point every <select id="trStep"><option value="auto">pixel (rounded)</option><option value="0">pixel (exact)</option><option value="0.5">0.5 nm</option><option value="1">1 nm</option><option value="2">2 nm</option><option value="5">5 nm</option><option value="10">10 nm</option><option value="20">20 nm</option></select></label>
+              <label title="Evens out the stair-steps a line drawn in pixels has"><input type="checkbox" id="trSmooth" checked> Smooth pixel steps</label>
+            </div>
+            <div class="bar"><button type="button" id="trOpen" disabled>Open as a scan</button><button type="button" id="trOver" disabled>Add as overlay</button><button type="button" id="trSave" disabled>Save as CSV</button><span class="hint" id="trCount"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
       <p class="hint signalonly">Signal view: drag across the graph to zoom, and double-click to zoom back out.</p>
       <div class="bar"><div class="bar" id="files"></div></div>
       <div class="bar"><button type="button" id="serAll" title="Draw every scan">Check all</button><button type="button" id="serNone" title="Hide every scan">Uncheck all</button></div>
@@ -812,7 +938,6 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     <div class="panel" data-tab="ocr" hidden>
       <div class="bar ocdrop" id="ocDrop">
         <button type="button" id="ocChoose">Choose a picture</button>
-        <button type="button" id="ocPaste" title="Paste the picture you copied or screenshotted">Paste</button>
         <input type="file" id="ocFile" accept="image/*" hidden>
         <span class="hint">…or press Ctrl+V with a screenshot copied, or drop a picture on the page. It is read in your browser and nothing is uploaded.</span>
       </div>
@@ -847,55 +972,6 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
         </div>
       </div>
     </div>
-    <div class="panel" data-tab="trace" hidden>
-      <div class="bar ocdrop" id="trDrop">
-        <button type="button" id="trChoose">Choose a picture</button>
-        <button type="button" id="trPaste" title="Paste the picture you copied or screenshotted">Paste</button>
-        <input type="file" id="trFile" accept="image/*" hidden>
-        <span class="hint">A screenshot, a scanned page or a photo of a graph. The page finds the box, reads the numbers and units, and traces the curve. It all happens in your browser; nothing is uploaded.</span>
-      </div>
-      <div class="ocbar" id="trBar" hidden><i id="trBarFill"></i></div>
-      <p class="hint" id="trStatus" role="status"></p>
-      <div class="trgrid">
-        <div class="ocside">
-          <div class="trwork" id="trWork"><span class="hint" id="trHint">No picture yet.</span><canvas id="trCv" hidden></canvas></div>
-          <span class="hint" id="trRead">Point at the picture to read off its X and Y.</span>
-        </div>
-        <div class="ocside">
-          <div class="trbox"><b>1. The graph's box</b>
-            <span class="hint">The blue box should sit on the graph's frame. If not, drag its corners. Corners can go on any grid lines whose numbers you know; for a photo taken at an angle, put each corner on its own spot.</span>
-            <div class="controls">
-              <label class="txt">X at left <input type="text" id="trX0" inputmode="decimal"></label>
-              <label class="txt">X at right <input type="text" id="trX1" inputmode="decimal"></label>
-              <label class="txt">in <select id="trXu"><option value="nm">nm</option><option value="um">µm</option><option value="cm">cm⁻¹</option></select></label>
-            </div>
-            <div class="controls">
-              <label class="txt">Y at bottom <input type="text" id="trY0" inputmode="decimal"></label>
-              <label class="txt">Y at top <input type="text" id="trY1" inputmode="decimal"></label>
-              <label class="txt">as <select id="trYu"><option value="pct">% (0 to 100)</option><option value="frac">a fraction (0 to 1)</option><option value="od">O.D.</option></select></label>
-            </div>
-            <div class="bar"><button type="button" id="trAuto" disabled>Find it again</button></div>
-          </div>
-          <div class="trbox"><b>2. The curve</b>
-            <span class="hint">The pink line is what it traced. Wrong curve? Click on the right one. Something else got picked up? Turn on Rub out and drag over it.</span>
-            <div class="controls">
-              <label>Colour <span class="trsw" id="trSw"></span></label>
-              <label title="How close a colour must be to count as the curve">Match <input type="range" id="trTol" min="8" max="80" value="32"></label>
-              <label><input type="checkbox" id="trErase"> Rub out</label>
-              <button type="button" id="trUnerase" disabled>Undo rub out</button>
-            </div>
-          </div>
-          <div class="trbox"><b>3. Use it</b>
-            <div class="controls">
-              <label class="txt">Scan type <select id="trKind"><option value="T">Transmission</option><option value="R">Reflection</option></select></label>
-              <label class="txt">A point every <select id="trStep"><option value="auto">pixel (rounded)</option><option value="0">pixel (exact)</option><option value="0.5">0.5 nm</option><option value="1">1 nm</option><option value="2">2 nm</option><option value="5">5 nm</option><option value="10">10 nm</option><option value="20">20 nm</option></select></label>
-              <label title="Evens out the stair-steps a line drawn in pixels has"><input type="checkbox" id="trSmooth" checked> Smooth pixel steps</label>
-            </div>
-            <div class="bar"><button type="button" id="trOpen" disabled>Open as a scan</button><button type="button" id="trOver" disabled>Add as overlay</button><button type="button" id="trSave" disabled>Save as CSV</button><span class="hint" id="trCount"></span></div>
-          </div>
-        </div>
-      </div>
-    </div>
     <div class="panel" data-tab="tips" hidden>
       <div class="bar"><button type="button" id="demo">Try sample data</button><button type="button" id="tourBtn2" title="A short demo that plays by itself">▶ Watch the demo</button><span class="hint">Loads a sample filter scan, so you can try everything out without a file of your own.</span></div>
       <div class="tipgrid tips">
@@ -906,6 +982,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
         <div><h4>Lines and notes</h4>
           <span><b>Ctrl + drag</b> measure, or draw a line or spec</span>
           <span><b>Right-click</b> a scan: add a note or remove it</span>
+          <span><b>Right-click a range</b> note its min, max or average</span>
           <span><b>Drag a note's dot</b> slide it along the scan</span>
           <span><b>Drag a note's corner</b> resize and wrap it</span></div>
         <div><h4>View</h4>
@@ -980,6 +1057,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
       <h3>Report details</h3>
       <label>Report style <select id="rptStyle" aria-label="Report style">
         <option value="auto">Auto</option>
+        <option value="graph">Graph only</option>
         <optgroup label="Single scan"><option value="band">Bandpass</option><option value="lwp">Long-wave pass</option><option value="swp">Short-wave pass</option><option value="ar">Anti-reflection</option><option value="notch">Notch</option></optgroup>
         <optgroup label="Multi-scan"><option value="m-band">Multi Bandpass</option><option value="m-lwp">Multi Long-wave pass</option><option value="m-swp">Multi Short-wave pass</option><option value="m-ar">Multi Anti-reflection</option><option value="m-notch">Multi Notch</option></optgroup>
         <option value="custom">Custom</option>
@@ -1920,7 +1998,7 @@ function render() {
           : theme() === "light" ? { frame: "#cfcfcf", bg: "#000", ink: "#ffffff", tick: "#000", grid: "#3c3c3c", label: "#000", title: "#000", spec: "#fff", noteBg: "#ffffe1", noteLine: "#ffd84a", noteText: "#000" }   // Light: grey frame, black plot area
           : theme() === "classic" ? { bg: "#fff", ink: "#1f2933", tick: "#5f6b7a", grid: "#e6e9ee", label: "#1f2933", title: "#24364d", spec: "#1f2933", noteBg: "#fff", noteLine: "#2f6fd6", noteText: "#1f2933" }   // Classic: white graph, light grid
                   : { bg: "#0e141b", ink: "#ffffff", tick: "#8f98a0", grid: "#2a3a4d", label: "#c6d4df", title: "#fff", spec: "#fff", noteBg: "#16202df2", noteLine: "#f5a623", noteText: "#fff" };
-  const P = light || !GBGS[GBG] ? P0 : { ...GBGS[GBG], frame: GBGS[GBG].frame || (theme() === "retro" ? undefined : P0.frame) };   // dark papers bring their own frame, so the axis numbers stay readable   // the chosen graph background, inside the look's own frame
+  const P = light || !GBGS[GBG] ? P0 : { ...GBGS[GBG], frame: GBGS[GBG].frame || (["retro", "scifi"].includes(theme()) ? undefined : P0.frame) };   // dark papers bring their own frame, so the axis numbers stay readable   // the chosen graph background, inside the look's own frame
   ctx.fillStyle = P.frame || P.bg; ctx.fillRect(0, 0, W, H);            // solid background so the printed picture isn't see-through
   if (P.frame) { ctx.fillStyle = P.bg; ctx.fillRect(L, T, pw, ph); }
   paperLines(ctx, L, T, pw, ph, P.paper1, P.paper2);                     // graph paper, blueprint...: ruled lines under everything
@@ -2430,7 +2508,9 @@ const GRAPH = {   // graph colours for Windows 95, Mac and Retro (the canvas is 
   win95: { frame: "#c0c0c0", bg: "#fff", ink: "#000000", tick: "#000", grid: "#c8c8c8", label: "#000", title: "#000", spec: "#000", noteBg: "#ffffe1", noteLine: "#000", noteText: "#000" },
   filmwiz: { frame: "#c0c0c0", bg: "#fff", ink: "#000000", tick: "#000", grid: "#c0c0c0", label: "#000", title: "#000", spec: "#000", noteBg: "#ffffe1", noteLine: "#000", noteText: "#000", font: '"Times New Roman", Times, serif' },
   mac: { frame: "#f5f5f7", bg: "#fff", ink: "#1d1d1f", tick: "#6e6e73", grid: "#ececf0", label: "#1d1d1f", title: "#1d1d1f", spec: "#1d1d1f", noteBg: "#ffffffee", noteLine: "#007aff", noteText: "#1d1d1f" },
-  retro: { frame: "#091409", bg: "#000", ink: "#9dff9d", tick: "#22bb22", grid: "#0d3b0d", label: "#33ff33", title: "#9dff9d", spec: "#9dff9d", noteBg: "#000000ee", noteLine: "#33ff33", noteText: "#33ff33" } };
+  retro: { frame: "#091409", bg: "#000", ink: "#9dff9d", tick: "#22bb22", grid: "#0d3b0d", label: "#33ff33", title: "#9dff9d", spec: "#9dff9d", noteBg: "#000000ee", noteLine: "#33ff33", noteText: "#33ff33" },
+  scifi: { frame: "#000", bg: "#000", ink: "#fff", tick: "#bdbdbd", grid: "#ffffff1f", label: "#fff", title: "#fff", spec: "#fff", noteBg: "#000000ee", noteLine: "#fff", noteText: "#fff", font: 'Bahnschrift, "Segoe UI", sans-serif' },
+  panel: { frame: "#efe7d3", bg: "#f6c2ad", ink: "#2f3b42", tick: "#2f3b42", grid: "#e79a82", label: "#26323a", title: "#1c262c", spec: "#1c262c", noteBg: "#f6efdcf2", noteLine: "#2f3b42", noteText: "#1c262c", font: '"Segoe UI Rounded", "Segoe UI", system-ui, sans-serif' } };   // Control panel: the coral scope screen
 function setTheme(t) {                        // the look of the page: Light (the default), Dark or Classic, chosen in Settings
   const fest = ["xmas", "hanukkah"].includes(t); if (fest) document.documentElement.dataset.fest = t; else delete document.documentElement.dataset.fest;
   if (t === "dark" || t === "hanukkah") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t === "xmas" ? "light" : t;
@@ -2441,7 +2521,7 @@ function paintEmpty() {                       // nothing loaded yet: a plain pro
   if (!cv.clientWidth) return;
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const pe = GBGS[GBG] ? [GBGS[GBG].bg, GBGS[GBG].label] : { light: ["#000", "#fff"], classic: ["#fff", "#24364d"], win95: ["#fff", "#000"], filmwiz: ["#fff", "#000"], mac: ["#fff", "#1d1d1f"], retro: ["#000", "#33ff33"] }[theme()] || ["#0e141b", "#c6d4df"];
+  const pe = GBGS[GBG] ? [GBGS[GBG].bg, GBGS[GBG].label] : { light: ["#000", "#fff"], classic: ["#fff", "#24364d"], win95: ["#fff", "#000"], filmwiz: ["#fff", "#000"], mac: ["#fff", "#1d1d1f"], retro: ["#000", "#33ff33"], scifi: ["#000", "#fff"], panel: ["#f6c2ad", "#1c262c"] }[theme()] || ["#0e141b", "#c6d4df"];
   ctx.fillStyle = pe[0]; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = pe[1]; ctx.font = "20px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillText("Open a CSV file to see your graph", W / 2, H / 2 - 16);
@@ -2591,12 +2671,30 @@ function drawNotes(P, W, H, px, py) {           // each note: a dot on its point
     ctx.strokeStyle = lineC; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(lx, ly); ctx.stroke();
     ctx.fillStyle = P.noteBg; ctx.fillRect(bx, by, w, h); ctx.strokeRect(bx, by, w, h);
     ctx.fillStyle = lineC; ctx.beginPath(); ctx.arc(ax, ay, 4.5, 0, 7); ctx.fill(); ctx.strokeStyle = P.bg; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = textC; shown.forEach((l, i) => ctx.fillText(l, bx + 9, by + 5 + lh / 2 + i * lh));
+    const odo = !light && nt.born ? (Date.now() - nt.born) / ODO_MS : 1;                 // a new note's numbers roll up like an odometer
+    ctx.fillStyle = textC; shown.forEach((l, i) => { const ly = by + 5 + lh / 2 + i * lh;
+      if (odo < 1 && /\d/.test(l) && (nt.auto || /^[XY] /.test(l))) { odoText(l, bx + 9, ly, odo, lh); odoBusy = true; } else ctx.fillText(l, bx + 9, ly); });
     ctx.strokeStyle = lineC; ctx.lineWidth = 1.2; ctx.beginPath();                      // the corner grip: drag it to resize
     for (const k of [4, 8, 12]) { ctx.moveTo(bx + w - 2, by + h - 2 - k); ctx.lineTo(bx + w - 2 - k, by + h - 2); } ctx.stroke();
     out.push({ nt, bx, by, w, h, ax, ay });
   }
+  if (odoBusy && !odoRaf) odoRaf = requestAnimationFrame(() => { odoRaf = 0; redraw(); });   // keep rolling until every new note has settled
+  odoBusy = false;
   return out;
+}
+const ODO_MS = 1500; let odoBusy = false, odoRaf = 0;
+function odoText(text, x, y, t, lh) {            // draw text with each digit rolling up from 0, the right-hand ones spinning fastest, like an odometer
+  const e = 1 - Math.pow(1 - Math.max(0, t), 3), chars = [...text], nd = chars.filter(c => c >= "0" && c <= "9").length;
+  let k = 0, pre = "";
+  for (const ch of chars) {
+    const cx = x + ctx.measureText(pre).width; pre += ch;
+    if (ch < "0" || ch > "9") { ctx.fillText(ch, cx, y); continue; }
+    const fromRight = nd - 1 - k++, turns = Math.max(0, 3 - Math.floor(fromRight / 2));   // the last digits go round a few times, the first ones barely move
+    const v = e * (Number(ch) + 10 * turns), d = Math.floor(v) % 10, f = v - Math.floor(v), cw = ctx.measureText(ch).width;
+    ctx.save(); ctx.beginPath(); ctx.rect(cx - 1, y - lh / 2 + 1, cw + 2, lh - 2); ctx.clip();
+    ctx.fillText(String(d), cx, y - f * lh); ctx.fillText(String((d + 1) % 10), cx, y + (1 - f) * lh);
+    ctx.restore();
+  }
 }
 const mouseXY = e => { const r = cv.getBoundingClientRect(); return { mx: e.clientX - r.left, my: e.clientY - r.top }; };
 const toPx = (x, y) => ({ x: G.L + (x - view.a) / (view.b - view.a) * G.pw, y: G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph });
@@ -2622,17 +2720,70 @@ function anchorAt(e) {                          // a data point close to the poi
 const rightClick = e => {
   const b = noteHit(e); if (b) return openNotePop(e, { note: b.nt });                  // on a note: edit it
   const a = anchorAt(e); if (!a) return;
-  if (a.s) openCtx(e, a); else openNotePop(e, a);                                      // on a curve: a small menu; on empty graph: a free note
+  const rk = rangeUnder(xAt(e));
+  if (a.s || rk >= 0) openCtx(e, a, rk); else openNotePop(e, a);                      // on a curve or a range: a small menu; on empty graph: a free note
 };
+function rangeUnder(x) {                         // the highlighted range at this X (the one you are working on wins where they overlap), or -1
+  const ok = k => ranges[k] && shown[k] && x >= ranges[k].a && x <= ranges[k].b;
+  if (ok(cur)) return cur; return ranges.findIndex((r, k) => ok(k));
+}
+function rangeNotes(s, r, what) {                // notes for the lowest, highest and/or average point of scan s inside range r, each pinned to the curve
+  const st = rangeStats(s, r); if (!st.cnt) return say("That scan has no data inside this range.");
+  const span = xs(r.a).replace(xU(), "") + " to " + xs(r.b), font = { ...anDef }, made = [];
+  const add = (i, text) => { const nt = { id: ++nid, ax: s.X[i], ay: s.c.v[i], sk: s.box.value, ox: 24, oy: -20, text, xy: false, ...font, auto: true, born: Date.now() }; notes.push(nt); made.push(nt); };
+  let iav = st.imn, bd = Infinity;                                                         // the average sits on the curve: the point inside the range whose value is closest to it
+  for (let i = 0; i < s.n; i++) { const x = s.X[i], y = s.c.v[i]; if (x >= r.a && x <= r.b && isFinite(y) && Math.abs(y - st.avg) < bd) { bd = Math.abs(y - st.avg); iav = i; } }
+  if (what.includes("max")) add(st.imx, "Max " + ys(st.mx) + " at " + xs(st.xmx));      // top to bottom: Max, Avg, Min
+  if (what.includes("avg")) add(iav, "Avg " + ys(st.avg) + " (" + span + ")");
+  if (what.includes("min")) add(st.imn, "Min " + ys(st.mn) + " at " + xs(st.xmn));
+  stackNotes(made);
+  $("anShow").checked = true; renderNotes(); redraw(true);
+}
+function stackNotes(list) {                      // new notes go in one tidy column beside their dots, evenly spaced, clear of the notes already there
+  if (!view || !list.length) return;
+  const GAP = 8, at = nt => toPx(nt.ax, nt.sk ? plotY(nt.ay) : nt.ay);
+  const box = nt => { ctx.font = noteFont(nt); return { w: ctx.measureText(nt.text).width + 18, h: Math.round((nt.fs || 14) * 1.4) + 10 }; };
+  const sz = list.map(box), W = Math.max(...sz.map(b => b.w)), H = sz.reduce((t, b) => t + b.h, 0) + GAP * (list.length - 1);
+  const pts = list.map(at), right = Math.max(...pts.map(p => p.x)), left = Math.min(...pts.map(p => p.x));
+  const cx = pts.reduce((t, p) => t + p.x, 0) / pts.length, cy = pts.reduce((t, p) => t + p.y, 0) / pts.length;
+  const fitX = x => Math.min(Math.max(x, G.L + 2), Math.max(G.L + 2, G.L + G.pw - W - 2)), lo = G.T + 4, hi = Math.max(lo, G.T + G.ph - H - 4);
+  const curve = [];                                                                        // where the scans are drawn, so the column can keep off them
+  for (const s of active()) { const step = Math.max(1, Math.floor(s.n / 1500)); for (let i = 0; i < s.n; i += step) { const x = s.X[i], v = s.c.v[i]; if (x >= view.a && x <= view.b && isFinite(v)) curve.push(toPx(x, plotY(v))); } }
+  const others = noteBoxes.filter(b => !list.includes(b.nt));
+  let best = null;                               // try spots beside, left of and around the dots; the best covers the least curve, sits near its dots and never on another note
+  for (const x of new Set([right + 28, left - 28 - W, cx - W / 2].map(fitX))) for (let y = lo; y <= hi + .5; y += 6) {
+    if (others.some(b => x < b.bx + b.w + GAP && x + W + GAP > b.bx && y < b.by + b.h + GAP && y + H + GAP > b.by)) continue;
+    let ink = 0; for (const p of curve) if (p.x > x - 4 && p.x < x + W + 4 && p.y > y - 4 && p.y < y + H + 4) ink++;
+    const far = Math.hypot(x + W / 2 - cx, y + H / 2 - cy), score = ink * 6 + far / 25;
+    if (!best || score < best.score) best = { x, y, score };
+  }
+  if (!best) best = { x: fitX(right + 28), y: Math.min(Math.max(cy - H / 2, lo), hi) };      // the plot is full of notes: just put it by the dots
+  let y = best.y; list.forEach((nt, i) => { nt.ox = Math.round(best.x - pts[i].x); nt.oy = Math.round(y - pts[i].y); y += sz[i].h + GAP; });
+}
 const ctxm = $("ctxMenu");
 const closeCtx = () => { ctxm.hidden = true; };
-function openCtx(e, a) {                         // the right-click menu for a curve
-  const s = a.s, many = s.ds.cols.filter((c, i) => c.kind === "num" && i !== s.ds.xi).length > 1;   // a file with several Y columns can hide one of them
+function openCtx(e, a, rk = -1) {                // the right-click menu for a curve and/or a highlighted range
+  const s = a.s;
   ctxm.innerHTML = "";
   const item = (text, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.onclick = () => { closeCtx(); fn(); }; ctxm.append(b); };
-  item("Add a note here", () => openNotePop(e, { ax: a.ax, ay: a.ay, sk: s.box.value }));
-  if (many) item("Hide “" + s.name + "”", () => { s.box.checked = false; draw(); });
-  else item("Remove “" + s.ds.fname + "” from the graph", () => dropFile(s.ds));
+  if (rk >= 0) {                                 // inside a range: note its numbers, for the scan clicked on (or the main scan)
+    const rs = s || active()[0], r = ranges[rk], tag = active().length > 1 ? " of “" + rs.name + "”" : "";
+    if (rs) {
+      const head = document.createElement("div"); head.className = "ctxhead"; head.textContent = "Range " + (rk + 1) + tag; ctxm.append(head);
+      item("Note the minimum", () => rangeNotes(rs, r, ["min"]));
+      item("Note the maximum", () => rangeNotes(rs, r, ["max"]));
+      item("Note the average", () => rangeNotes(rs, r, ["avg"]));
+      item("Note min, max and average", () => rangeNotes(rs, r, ["min", "max", "avg"]));
+      if (s) ctxm.append(document.createElement("hr"));
+    }
+  }
+  if (!s) { item("Add a note here", () => openNotePop(e, a)); }
+  else {
+    const many = s.ds.cols.filter((c, i) => c.kind === "num" && i !== s.ds.xi).length > 1;   // a file with several Y columns can hide one of them
+    item("Add a note here", () => openNotePop(e, { ax: a.ax, ay: a.ay, sk: s.box.value }));
+    if (many) item("Hide “" + s.name + "”", () => { s.box.checked = false; draw(); });
+    else item("Remove “" + s.ds.fname + "” from the graph", () => dropFile(s.ds));
+  }
   ctxm.hidden = false;
   ctxm.style.left = Math.max(8, Math.min(e.clientX + 6, innerWidth - ctxm.offsetWidth - 8)) + "px";
   ctxm.style.top = Math.max(8, Math.min(e.clientY + 6, innerHeight - ctxm.offsetHeight - 8)) + "px";
@@ -2693,7 +2844,7 @@ function saveNote() {
   const font = { fs: Number($("anSize").value), ff: $("anFam").value, b: $("anB").checked, i: $("anI").checked, color: anCol };
   anDef = font; try { localStorage.setItem("plotAnFont", JSON.stringify(font)); } catch (e) {}   // the next new note starts with the same font
   if (anTarget.note) Object.assign(anTarget.note, { text, xy }, font);
-  else { notes.push({ id: ++nid, ax: anTarget.ax, ay: anTarget.ay, sk: anTarget.sk || null, ox: 40, oy: -50, text, xy, ...font }); $("anShow").checked = true; }
+  else { notes.push({ id: ++nid, ax: anTarget.ax, ay: anTarget.ay, sk: anTarget.sk || null, ox: 40, oy: -50, text, xy, ...font, born: Date.now() }); $("anShow").checked = true; }
   closeNotePop(); renderNotes(); redraw(true);
 }
 function deleteNote(nt) { notes = notes.filter(n => n !== nt); closeNotePop(); renderNotes(); redraw(true); }
@@ -2869,7 +3020,11 @@ const noteFor = (list, none, head, text) => {   // one scan: a short line per cl
   const t = targets(); return t.length === 1 ? one(t[0]) : t.map(f => f.fname + " — " + one(f)).join("\n");
 };
 const showShift = () => { const f = v => +v.toFixed(6);
-  $("shtotal").textContent = noteFor("shifts", "No shift applied", "Shifts applied: ", s => rangeText(s) + ": " + [s.dx && "X " + f(s.dx) + " nm", s.dy && "Y " + f(s.dy) + " %"].filter(Boolean).join(", ")); };
+  const totals = list => { const m = new Map();     // shifts over the same range add up: five clicks of -10 nm show as one -50 nm
+    for (const s of list) { const k = s.a + "|" + s.b, o = m.get(k) || m.set(k, { a: s.a, b: s.b, dx: 0, dy: 0, n: 0 }).get(k); o.dx += s.dx; o.dy += s.dy; o.n++; }
+    return [...m.values()]; };
+  const t = targets(), one = ds => { const L = totals(ds.shifts); return L.length ? "Shifts applied: " + L.map(s => rangeText(s) + ": " + ([f(s.dx) && "X " + f(s.dx) + " nm", f(s.dy) && "Y " + f(s.dy) + " %"].filter(Boolean).join(", ") || "back to no shift") + (s.n > 1 ? " (" + s.n + " shifts)" : "")).join("  ·  ") : "No shift applied"; };
+  $("shtotal").textContent = t.length === 1 ? one(t[0]) : t.map(ds => ds.fname + " — " + one(ds)).join("\n"); };
 const showSmooth = () => { $("smnote").textContent = noteFor("smooths", "No smoothing applied", "Smoothing applied: ", s => rangeText(s) + ", width " + s.w); };
 const rangeIn = (a, b) => { a = readIn($(a).value); b = readIn($(b).value); if (isFinite(a) && isFinite(b) && a > b) [a, b] = [b, a]; return { a: isFinite(a) ? a : -Infinity, b: isFinite(b) ? b : Infinity }; };
 $("shgo").onclick = () => {
@@ -2930,7 +3085,7 @@ addEventListener("resize", draw);
   addEventListener("message", e => { const d = e.data; if (!d || d.suite !== "look") return;
     if (d.theme && d.theme !== lookName()) { setTheme(d.theme); box.querySelector(`input[name=theme][value=${d.theme}]`).checked = true; }
     if (d.gbg && d.gbg !== GBG) setGbg(d.gbg); });
-  box.addEventListener("change", e => { if (e.target.name === "theme") { setTheme(e.target.value); tell(); open(false); }   // picking a theme closes the menu
+  box.addEventListener("change", e => { if (e.target.name === "theme") { setTheme(e.target.value); if (["scifi", "panel"].includes(e.target.value)) setGbg("theme"); tell(); open(false); }   // picking a theme closes the menu; Sci-fi and Control panel bring their own graph colours
     else if (e.target.name === "gbg") { setGbg(e.target.value); tell(); }
     else if (e.target.id === "hoverFlag") setFlag(e.target.checked); });
   const setFlag = on => { showFlag = on; $("hoverFlag").checked = on; try { localStorage.setItem("plotHoverFlag", on ? "1" : "0"); } catch (err) {} setReadout([]); if (view) redraw(); };
@@ -3301,13 +3456,13 @@ $("spReset").onclick = () => { Object.assign(SPOPT, { pf: true, col: true, lbl: 
 spLookSync();
 
 const ICON_FOR = {                               // which picture goes on which button or tab
-  setBtn: "gear", openbtn: "open", pastebtn: "paste", demo: "chart", clearbtn: "del", addcsv: "addfile", serAll: "check", serNone: "uncheck",
+  setBtn: "gear", openbtn: "open", demo: "chart", clearbtn: "del", addcsv: "addfile", serAll: "check", serNone: "uncheck",
   fdOpen: "open", fdShow: "chart", fdAll: "check", fdNone: "uncheck", libAdd: "plus", libClear: "del", libDel: "del", libSave: "save",
   zoom: "zoomin", clear: "del", clearall: "del", reset: "zoomout", anClear: "del", addspec: "plus", specSetLoad: "open", specSetDel: "del",
   specSetSave: "save", specCsvOut: "save", specCsvAll: "save", specCsvIn: "open", csv: "save", pdfbtn: "doc", printbtn: "print", rptGo: "print",
   "tab:data": "doc", "tab:library": "books", "tab:modify": "pencil", "tab:display": "monitor", "tab:ranges": "ruler", "tab:annotate": "note",
   "tab:specs": "specs", "tab:filter": "chart", "tab:export": "save", "tab:ocr": "ocr", "tab:tips": "bulb", "tab:trace": "chart",
-  trChoose: "open", trPaste: "paste", trSave: "save", trOpen: "chart", trOver: "addfile",
+  trShow: "chart", trChoose: "open", trSave: "save", trOpen: "chart", trOver: "addfile",
   "tab:draw": "brush", dDelSel: "del", dClear: "del", dUndo: "undo", dRedo: "redo",
 };
 for (const [k, name] of Object.entries(ICON_FOR)) {
@@ -3506,14 +3661,14 @@ function preparePrint() {                        // fill in the print-only parts
   if ($("app").hidden || !view) return;
   if (fxPrintKeep) { if (fxVibId) { cancelAnimationFrame(fxVibId); fxVibId = 0; } fxOvStop(); fxBendOn = false; fxLabels(); }   // printed from the Play tab: the scan stays bent (shaking stops where it is)
   else fxLeave();                                                      // otherwise the Play tab's effects never reach the printed report
-  const S = active(), st = signalMode ? "auto" : rpt.style || "auto", custom = st === "custom", multi = !signalMode && (st.startsWith("m-") || (st === "auto" && S.length > 1)), wide = signalMode || multi || custom;   // a signal report is just the logo, a full-width graph and any notes
-  const forced = st === "auto" || custom ? null : st.replace("m-", "");   // the filter type the style asks for (null: work it out as the panel does)
+  const S = active(), st = signalMode ? "auto" : rpt.style || "auto", custom = st === "custom", bare = st === "graph", multi = !signalMode && (st.startsWith("m-") || (st === "auto" && S.length > 1)), wide = signalMode || multi || custom || bare;   // a signal report is just the logo, a full-width graph and any notes; Graph only is just the logo and the graph
+  const forced = st === "auto" || custom || bare ? null : st.replace("m-", "");   // the filter type the style asks for (null: work it out as the panel does)
   const all = (multi || custom) && S.length ? multiTable(forced, S) : null;
   const mt = custom ? pickCols(all, rpt.cvals) : all;                  // Custom: only the numbers ticked in the Report details box
   const tbls = [], side = !!mt && S.length >= 1 && S.length <= 8;      // up to 8 scans: their numbers go in a column beside the graph, with a column of the table per scan
   if (mt && !side) tbls.push(mt);
-  const spt = specReport(S); if (spt) tbls.push(spt);
-  const rgt = signalMode ? null : wide ? rangeTable(S) : rangeLines() > 10 ? rangeTable(S.slice(0, 1)) : null; if (rgt) tbls.push(rgt);   // Multi and Custom list the ranges in a table; a single scan gets its own box beside the graph, unless there are too many lines to fit there
+  const spt = bare ? null : specReport(S); if (spt) tbls.push(spt);
+  const rgt = signalMode || bare ? null : wide ? rangeTable(S) : rangeLines() > 10 ? rangeTable(S.slice(0, 1)) : null; if (rgt) tbls.push(rgt);   // Multi and Custom list the ranges in a table; a single scan gets its own box beside the graph, unless there are too many lines to fit there
   let stab = null, rw = 0;                                             // the table beside the graph, and rw, mm: how wide that column is
   if (side && custom) {                                                // Custom: a row per scan going down, a column per ticked number, no "Filter Data: ..." heading
     const len = c => String(typeof c === "object" ? c.t : c).length, plain = v => /^-?[\d.]+( \/ -?[\d.]+)?$/.test(v) || v === "–";
@@ -3525,13 +3680,13 @@ function preparePrint() {                        // fill in the print-only parts
   const keyText = shortNames(S).map((f, i) => S[i].nick === f ? f : S[i].nick + ": " + f);   // the key under the graph says which scan is which file
   let keyRows = 0, keyLeft = 0; for (const k of keyText) { const w = 8 + k.length * 1.75; if (w > keyLeft) { keyRows++; keyLeft = wide ? 267 : 211; } keyLeft -= w; }   // how many lines it wraps to
   const noteRows = (rpt.notes || "").split("\n").reduce((n, t) => n + Math.max(1, Math.ceil(t.length / 150)), 0);
-  const nh = wide && rpt.notes ? noteRows * 3.8 + 9 : 0;               // mm: what the notes box takes from the graph on a wide report
+  const nh = wide && !bare && rpt.notes ? noteRows * 3.8 + 9 : 0;              // mm: what the notes box takes from the graph on a wide report
   const L = S.length > 1 ? keyRows * 5.5 + .5 : 0, room = (wide ? 148 : 165) - L - nh, minG = 64;   // mm: the key, the space for the graph and its tables, and the smallest graph worth printing
   let used = 0, later = false;                                         // each table stays under the graph if a good-sized graph still fits; only then do they go on the next page
   for (const t of tbls) { const h = t.rows.length * 4.3 + 12; if (!later && room - used - h - 3 >= minG) used += h; else later = t.newpage = true; }
-  const gh = signalMode ? 168.8 - L - (nh ? nh + 2 : 0) : used ? room - used - 3 : wide ? room - 3 : 168.8 - L;     // the 3 mm keeps a wide report with no table under its graph from spilling a blank second page
+  const gh = signalMode || bare ? 168.8 - L - (nh ? nh + 2 : 0) : used ? room - used - 3 : wide ? room - 3 : 168.8 - L;     // the 3 mm keeps a wide report with no table under its graph from spilling a blank second page
   if (side) { $("app").dataset.side = "1"; $("app").style.setProperty("--rw", rw + "mm"); $("printData").replaceChildren(rptTable(stab)); } else { delete $("app").dataset.side; $("printData").replaceChildren(); }
-  $("app").dataset.rpt = wide ? "wide" : "single"; if (later && !wide) $("app").dataset.long = "1"; else delete $("app").dataset.long;
+  $("app").dataset.rpt = bare ? "graph" : wide ? "wide" : "single"; if (later && !wide) $("app").dataset.long = "1"; else delete $("app").dataset.long;
   document.documentElement.classList.toggle("rpttables", tbls.length > 0);
   $("printTables").replaceChildren(...tbls.map(rptTable));
   hov = null; light = true;
@@ -3581,6 +3736,7 @@ function customList() {                          // the Custom checklist: every 
   $("rptCkList").replaceChildren(...keys.map(k => { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.value = k; c.checked = on.includes(k); l.append(c, k); return l; }));
   if (!keys.length) $("rptCkList").textContent = "No numbers for this scan.";
   $("rptCustom").hidden = $("rptStyle").value !== "custom";
+  const g = $("rptStyle").value === "graph"; $("rptFields").style.display = $("notes").parentNode.style.display = g ? "none" : "grid";   // Graph only prints none of these
 }
 $("rptStyle").onchange = customList;
 try { rpt.op = localStorage.getItem("plotOperator") || ""; rpt.inst = localStorage.getItem("plotInstrument") || ""; } catch (e) {}   // only the technician and the instrument are remembered; job numbers start blank so an old one never lands on a new report
@@ -3632,15 +3788,15 @@ function loadPasted(text) {                      // cells copied from Excel arri
 addEventListener("paste", e => {                 // Ctrl+V anywhere except while typing in a box
   const el = e.target; if (el && el.closest && (el.closest("textarea, [contenteditable]") || (el.closest("input") && !/^(checkbox|radio|color|file)$/.test(el.type)))) return;
   const t = e.clipboardData && e.clipboardData.getData("text/plain");
-  if (!t || !t.trim()) { const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(f => f.type.startsWith("image/")); if (f) { e.preventDefault(); if (curTab() === "ocr") ocrLoad(f); else if (curTab() === "trace") trLoad(f); else pastePic(f); } return; }   // a screenshot: on the Image to Text tab it is read; anywhere else it goes on the graph
+  if (!t || !t.trim()) { const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(f => f.type.startsWith("image/")); if (f) { e.preventDefault(); if (curTab() === "ocr") ocrLoad(f); else if (trOpenNow()) trLoad(f); else pastePic(f); } return; }   // a screenshot: on the Image to Text tab it is read, with Picture to Curve open it is traced, anywhere else it goes on the graph
   e.preventDefault(); loadPasted(t);
 });
-$("pastebtn").onclick = async () => {
-  try { const t = await navigator.clipboard.readText(); if (t.trim()) return loadPasted(t); } catch (e) {}
-  try { for (const it of await navigator.clipboard.read()) { const ty = it.types.find(x => x.startsWith("image/")); if (ty) return pastePic(await it.getType(ty)); }   // no cells: maybe a screenshot
-        say("Nothing to paste yet: copy some cells in Excel, or take a screenshot, first."); }
-  catch (e) { say("This browser wouldn't let the button read what you copied. Press Ctrl+V on this page instead."); }
-};
+function trOpenNow() { return curTab() === "data" && !$("trSec").hidden; }   // Picture to Curve is open: a pasted or dropped picture is traced
+function trSection(on) {                         // open or close Picture to Curve on the Data tab
+  $("trSec").hidden = !on; const b = $("trShow"); b.setAttribute("aria-expanded", on);
+  const tn = [...b.childNodes].reverse().find(n => n.nodeType === 3); if (tn) tn.textContent = on ? "Close Picture to Curve" : "Picture to Curve";
+  if (on) $("trSec").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
 $("file2").onchange = e => { openFiles(e.target.files, true); e.target.value = ""; };
 addEventListener("dragover", e => e.preventDefault());                              // allow dropping a file anywhere on the page
 addEventListener("drop", e => {
@@ -3649,7 +3805,7 @@ addEventListener("drop", e => {
   if (ents.some(en => en.isDirectory)) return folderDropped(ents);
   const dropped = [...e.dataTransfer.files];
   if (dropped.length && curTab() === "ocr" && dropped[0].type.startsWith("image/")) return ocrLoad(dropped[0]);   // a picture dropped on the Image to Text tab is read
-  if (dropped.length && curTab() === "trace" && dropped[0].type.startsWith("image/")) return trLoad(dropped[0]);   // and one dropped on the Picture to Scan tab is traced
+  if (dropped.length && trOpenNow() && dropped[0].type.startsWith("image/")) return trLoad(dropped[0]);   // and one dropped while Picture to Curve is open is traced
   if (dropped.length) openFiles(e.dataTransfer.files, false);
 });
 
@@ -4354,7 +4510,7 @@ refreshLib();
 // ---------- 10b. IMAGE TO TEXT TAB: read the text in a screenshot, then copy it as it is, as one column or as one row ----------
 // The reader (tesseract.js, kept in vendor/tesseract) runs in this browser; nothing is uploaded. It loads the first time it is needed.
 const curTab = () => (document.querySelector(".tab.on") || { dataset: {} }).dataset.tab;
-let ocrWorker = null;                            // set below: the shared text reader, also used by the Picture to Scan tab to read axis numbers
+let ocrWorker = null;                            // set below: the shared text reader, also used by Picture to Curve to read axis numbers
 let ocrLoad = null;                              // set below: read a picture (used by Ctrl+V and by dropping a picture on this tab)
 {
   const V = "vendor/tesseract/", ocSay = (t, err) => { $("ocStatus").textContent = t; $("ocStatus").classList.toggle("err", !!err); };
@@ -4413,10 +4569,6 @@ let ocrLoad = null;                              // set below: read a picture (u
   ocrLoad = load; ocrWorker = getWorker;
   $("ocChoose").onclick = () => $("ocFile").click();
   $("ocFile").onchange = () => { load($("ocFile").files[0]); $("ocFile").value = ""; };
-  $("ocPaste").onclick = async () => {
-    try { for (const it of await navigator.clipboard.read()) { const t = it.types.find(t => t.startsWith("image/")); if (t) return load(await it.getType(t)); } ocSay("There's no picture on the clipboard. Take a screenshot first (on Windows: Win + Shift + S).", true); }
-    catch (e) { ocSay("Your browser didn't allow that. Press Ctrl + V on this page instead.", true); }
-  };
   $("ocRaw").addEventListener("paste", e => { const f = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/")); if (f) { e.preventDefault(); load(f.getAsFile()); } });   // a picture pasted while the cursor is in the text box
   addEventListener("dragover", () => { if (curTab() === "ocr") $("ocDrop").classList.add("over"); });
   addEventListener("dragleave", e => { if (!e.relatedTarget) $("ocDrop").classList.remove("over"); });
@@ -4810,11 +4962,8 @@ let trLoad = null;                               // set below: open a picture on
   $("trAuto").onclick = auto;
   $("trChoose").onclick = () => $("trFile").click();
   $("trFile").onchange = () => { load($("trFile").files[0]); $("trFile").value = ""; };
-  $("trPaste").onclick = async () => {
-    try { for (const it of await navigator.clipboard.read()) { const t = it.types.find(t => t.startsWith("image/")); if (t) return load(await it.getType(t)); } trSay("There's no picture on the clipboard. Take a screenshot first (on Windows: Win + Shift + S).", true); }
-    catch (e) { trSay("Your browser didn't allow that. Press Ctrl + V on this page instead.", true); }
-  };
-  $("trOpen").onclick = () => { const t = csvText(); if (!t) return; ingest(t, P.name + ".csv"); landing = false; showTab("data"); document.querySelector(".plotrow").scrollIntoView({ behavior: "smooth", block: "start" }); };
+  $("trShow").onclick = () => trSection(!trOpenNow());
+  $("trOpen").onclick = () => { const t = csvText(); if (!t) return; ingest(t, P.name + ".csv"); landing = false; trSection(false); showTab("data"); document.querySelector(".plotrow").scrollIntoView({ behavior: "smooth", block: "start" }); };
   $("trOver").onclick = () => { const t = csvText(); if (!t) return; addOverlay(t, P.name + ".csv"); trSay("Added to the graph as an overlay."); };
   $("trSave").onclick = () => { const t = csvText(); if (!t) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "text/csv" })); a.download = P.name + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 }
@@ -4951,7 +5100,7 @@ async function playTour(speed = 1) {
     $("rptTitle").value = saved.title || ""; showTab("data", false);
   } catch (e) { if (e !== STOP) { console.error(e); end(); } }
 }
-$("tourBtn").onclick = $("tourBtn2").onclick = () => playTour();
+$("tourBtn2").onclick = () => playTour();
 if (location.hash === "#demo") setTimeout(() => playTour(), 700);
 </script>
 </body>
