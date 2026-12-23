@@ -53,7 +53,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   .fdlist { display: grid; gap: .1rem; max-height: 18rem; overflow-y: auto; }
   .fdlist label { display: flex; gap: .6rem; align-items: center; padding: .15rem 0; cursor: pointer; }
   .fdlist .fdinfo { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  body.signal .tab:not([data-tab=data], [data-tab=modify], [data-tab=export], [data-tab=ocr], [data-tab=trace]), body.signal #modcol > :not(.dispbox), body.signal :is(.filtsec, .tipcol, #sideCol, #notesBox, #notesBox + .hint, .finder, .meas), body.signal .controls:has(#spec) { display: none !important; }   /* a signal file is just a line to zoom around in: no wavelengths, ranges, specs or reports */
+  body.signal .tab:not([data-tab=data], [data-tab=modify], [data-tab=export], [data-tab=ocr], [data-tab=trace]), body.signal #modcol > :not(.dispbox), body.signal :is(.filtsec, .tipcol, #sideCol, #notesBox, .finder, .meas), body.signal .controls:has(#spec) { display: none !important; }   /* a signal file is just a line to zoom around in: no wavelengths, ranges, specs or reports */
   @media print { body.signal.signal #sideCol { display: flex !important; } }   /* a signal report still has its ID and Notes boxes */
   body.signal :is(label:has(> #rptStyle), #rptCustom, #rptFields) { display: none !important; }   /* no filter types or filter I.D. to fill in for a signal file */
   @media print { body.signal.signal #app[data-rpt=wide] #sideCol { order: 1; } }   /* its notes go under the graph */
@@ -178,6 +178,10 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
   #tempC.odd, #aoi.odd, #pol.odd { border-color: #ffe14d; box-shadow: 0 0 0 1px #ffe14d; }   /* a changed condition is outlined on screen too */
   /* sliding tab highlight, drawn over whichever theme is on */
   .tabs { position: relative; }
+  /* Data tab buttons: four equal columns that end where the Picture to Scan tab ends (--tabsw is measured) */
+  .bar.databtns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: min(100%, max(var(--tabsw, 56rem), 36rem)); }
+  .databtns button { white-space: nowrap; justify-content: center; text-align: center; }
+  @media (max-width: 640px) { .bar.databtns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .glide { position: absolute; z-index: 1; pointer-events: none; box-sizing: border-box; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--accent) 16%, transparent); border-bottom: 3px solid var(--accent); }
   .glide.right { transition: right .18s ease-out, left .28s ease-in-out .08s, top .25s; }
   .glide.left { transition: left .18s ease-out, right .28s ease-in-out .08s, top .25s; }
@@ -655,6 +659,21 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
           </div>
           <div class="modbtns"><button type="button" id="smgo">Smooth it</button><button type="button" id="smreset">Reset</button><span class="hint note" id="smnote">No smoothing applied</span></div>
         </div>
+        <div class="modcard">
+          <div class="modtitle"><b>Cut it</b> <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="Hides data on the graph only. Remove the range hides the data between the start and end wavelengths. Keep only the range does the opposite: it hides everything outside them, so a scan can end at 2500 nm. Fill in just one box to go from there on, or up to there. Your file is never changed, and Reset brings the data back.">?</span></div>
+          <div class="modform">
+            <span class="ml">Range</span><span class="mf"><input type="text" id="ctfrom" class="unit" placeholder="start" aria-label="Cut from this X value, in nm"> to <input type="text" id="ctto" class="unit" placeholder="end" aria-label="Cut up to this X value, in nm"> nm</span>
+            <span class="ml">Mode</span><span class="mf"><select id="ctmode" aria-label="Remove the range, or keep only the range"><option value="cut">Remove the range</option><option value="keep">Keep only the range</option></select></span>
+          </div>
+          <div class="modbtns"><button type="button" id="ctgo">Cut it</button><button type="button" id="ctreset">Reset</button><span class="hint note" id="ctnote">Nothing cut</span></div>
+        </div>
+        <div class="modcard">
+          <div class="modtitle"><b>Axis break</b> <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="Squeezes a stretch of the X axis down to a thin gap, marked with two slashes, so two regions that are far apart can both be shown big. Type where the gap starts and ends. Data inside it is not drawn. Your file is never changed, and Reset puts the full axis back.">?</span></div>
+          <div class="modform">
+            <span class="ml">Range</span><span class="mf"><input type="text" id="abfrom" class="unit" placeholder="start" aria-label="Axis break starts at this X value, in nm"> to <input type="text" id="abto" class="unit" placeholder="end" aria-label="Axis break ends at this X value, in nm"> nm</span>
+          </div>
+          <div class="modbtns"><button type="button" id="abgo">Break it</button><button type="button" id="abreset">Reset</button><span class="hint note" id="abnote">No break</span></div>
+        </div>
       </div>
       <div class="modstack" id="playside" hidden>   <!-- the Play tab: all of it sits beside the graph, so you see what each thing does -->
         <div class="modcard">
@@ -755,14 +774,14 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     </div>
 
     <div class="panel" data-tab="data" hidden>
-      <div class="bar">
+      <div class="bar databtns">
         <button type="button" id="openbtn">Open a CSV</button>
         <button type="button" id="addcsv" title="Draw another CSV on the same graph">Overlay another CSV</button><input type="file" id="file2" accept=".csv,.tsv,.txt,text/csv,text/plain" multiple hidden>
         <button type="button" id="trShow" title="Turn a picture of a graph (a screenshot, a scanned page or a photo) into a curve" aria-expanded="false">Picture to Curve</button>
         <button type="button" id="clearbtn" title="Remove everything from the graph and start over">Clear graph</button>
         <input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/plain" multiple hidden>
-        <span class="hint">…or drop a CSV file anywhere on this page, or copy cells in Excel and press Ctrl+V here. A screenshot pasted the same way goes onto the graph as a picture.</span>
       </div>
+      <p class="hint">…or drop a CSV file anywhere on this page, or copy cells in Excel and press Ctrl+V here. A screenshot pasted the same way goes onto the graph as a picture.</p>
       <p id="msg" class="hint" role="status"></p>
       <div class="trsec" id="trSec" hidden>   <!-- Picture to Curve: opened by its button on the Data tab -->
       <div class="bar ocdrop" id="trDrop">
@@ -814,7 +833,7 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
     </div>
       <p class="hint signalonly">Signal view: drag across the graph to zoom, and double-click to zoom back out.</p>
       <div class="bar"><div class="bar" id="files"></div></div>
-      <div class="bar"><button type="button" id="serAll" title="Draw every scan">Check all</button><button type="button" id="serNone" title="Hide every scan">Uncheck all</button></div>
+      <div class="bar databtns"><button type="button" id="serAll" title="Draw every scan">Check all</button><button type="button" id="serNone" title="Hide every scan">Uncheck all</button></div>
       <div class="series" id="series"></div>
       <div class="filtsec">
       <div class="controls">
@@ -1066,7 +1085,6 @@ let t; try { t = localStorage.getItem("plotTheme"); } catch (e) {} if (["classic
         <span class="help" tabindex="0" role="note" aria-label="Help" data-tip="The temperature the scan is meant to represent, the angle of incidence (AOI) it was taken at, and its polarization (Random unless the scan was S or P). They are labels only and do not move the data. Use the Modify tab to shift a scan. They are printed in the Filter Data box on the report. Leave a box empty to leave it blank.">?</span>
       </div>
     </div>
-    <p class="hint">The first row is treated as column names if it contains any text. Each Range button holds its own selection, so you can compare up to six. Units are labels only; they don't convert the numbers. Overlays use their own first column as X; "Save as CSV" saves the main scan only.</p>
   </section>
 
   <div class="rptbg" id="rptDlg" hidden>
@@ -1344,7 +1362,7 @@ function readFile(text, fname) {                // turn CSV text into columns; r
     return { name, kind: "text", raw, f: fname };
   }).filter(c => c.raw.some(v => v !== ""));       // empty columns (a trailing comma on every row) are dropped
   if (!cs.some(c => c.kind !== "text")) { say("I couldn't find any numeric columns in " + fname + "."); return null; }
-  return { id: ++uid, fname, cols: cs, n: body.length, xi: -1, X: [], xkind: "num", cropped, shifts: [], smooths: [], text };   // each scan keeps its own shifts and smoothing (see the Modify tab)
+  return { id: ++uid, fname, cols: cs, n: body.length, xi: -1, X: [], xkind: "num", cropped, shifts: [], smooths: [], cuts: [], text };   // each scan keeps its own shifts and smoothing (see the Modify tab)
 }
 
 function ingest(text, fname = "data.csv", pasted = false) {     // load the main scan (this replaces any overlays); pasted columns all go on the graph, under their own headings
@@ -1354,7 +1372,7 @@ function ingest(text, fname = "data.csv", pasted = false) {     // load the main
   const sig = isSignal(ds), was = signalMode; setSignal(sig); if (sig && cols[0].name === "Column 1") cols[0].name = "Signal";
   const xi = !sig && cols[0].kind !== "text" ? 0 : -1;   // X is always the first column (wavelength); a signal file has only the readings, so they are numbered
   for (const id of ["title", "spec", "shfrom", "shto", "shx", "shy", "smfrom", "smto", "xmin", "xmax", "ymin", "ymax"]) $(id).value = "";
-  shiftStamp++; notes = []; noteBoxes = []; renderNotes();
+  shiftStamp++; notes = []; noteBoxes = []; renderNotes(); AB = null; showBreak();   // a new scan starts without an axis break
   ySaved = null;
   const yc = cols.find((c, i) => i !== xi && c.kind === "num");           // a column called Rx / Reflection switches the Scan type to Reflection
   $("kR").checked = !!(yc && /^(%\s*)?R(x)?(\W|$)|reflect/i.test(yc.name)); $("kT").checked = !$("kR").checked;
@@ -1388,7 +1406,7 @@ function baseView() {                           // the full view, with any typed
 }
 function fullView() {                           // wide enough to show every loaded scan
   let a = Infinity, b = -Infinity;
-  for (const f of files) for (const v of (shiftedDs(f) || f).X) if (Number.isFinite(v)) { if (v < a) a = v; if (v > b) b = v; }
+  for (const f of files) for (const v of (shiftedDs(f) || f).X) if (Number.isFinite(v) && !inCut(f, v)) { if (v < a) a = v; if (v > b) b = v; }
   return { a, b: b > a ? b : a + 1 };
 }
 function setX(xi, firstLoad) {                  // choose the main scan's X column
@@ -1450,9 +1468,23 @@ function rebuild(first, newDs) {                // redo the series list for ever
 }
 const active = () => [...document.querySelectorAll("#series label")].filter(l => l.firstChild.checked)
   .map(l => { const { c, ds } = l._s, sh = shiftedDs(ds), X = sh ? sh.X : ds.X;
-              if (!sh && !ds.smooths.length) return { c, X, n: ds.n, color: l.dataset.color, name: dispName(c), nick: c.label || c.nick, ds, box: l.firstChild, lw: c.lw ?? 1.5, ld: c.ld || "solid" };
-              if (!c._pr || c._pr.stamp !== shiftStamp || c._pr.X !== X) c._pr = { stamp: shiftStamp, X, v: processedY(c, sh, X, ds.smooths) };   // shifted and smoothed copies are kept until something changes
+              const cut = ds.cuts.length;
+              if (!sh && !ds.smooths.length && !cut) return { c, X, n: ds.n, color: l.dataset.color, name: dispName(c), nick: c.label || c.nick, ds, box: l.firstChild, lw: c.lw ?? 1.5, ld: c.ld || "solid" };
+              if (!c._pr || c._pr.stamp !== shiftStamp || c._pr.X !== X) {
+                c._pr = { stamp: shiftStamp, X, v: processedY(c, sh, X, ds.smooths) };   // shifted and smoothed copies are kept until something changes
+                if (cut) c._pr.v = Array.from(c._pr.v, (y, i) => inCut(ds, X[i]) ? NaN : y);   // "Cut it": the points inside a cut have no value, so the line breaks there and stats skip them
+              }
               return { c: { v: c._pr.v }, X, n: ds.n, color: l.dataset.color, name: dispName(c), nick: c.label || c.nick, ds, box: l.firstChild, lw: c.lw ?? 1.5, ld: c.ld || "solid" }; });
+// Axis break (Modify tab): one stretch of the X axis, AB = { a, b, g }, is squeezed down to a thin gap g (in nm-equivalents) so two far-apart regions fit side by side.
+// xu() is the squeezed position of a wavelength; xuInv() undoes it. xFr() is where a wavelength sits across the plot (0 to 1) and xFromFr() the reverse, used by the drawing and by every mouse reading.
+let AB = null;
+function xu(x) { return !AB ? x : x <= AB.a ? x : x >= AB.b ? x - (AB.b - AB.a) + AB.g : AB.a + (x - AB.a) * AB.g / (AB.b - AB.a); }
+function xuInv(u) { return !AB ? u : u <= AB.a ? u : u >= AB.a + AB.g ? u + (AB.b - AB.a) - AB.g : AB.a + (u - AB.a) * (AB.b - AB.a) / AB.g; }
+const xFr = x => AB ? (xu(x) - xu(view.a)) / (xu(view.b) - xu(view.a)) : (x - view.a) / (view.b - view.a);
+const xFromFr = f => AB ? xuInv(xu(view.a) + f * (xu(view.b) - xu(view.a))) : view.a + f * (view.b - view.a);
+const uSpan = () => xu(view.b) - xu(view.a);
+const inBreak = x => !!AB && x > AB.a && x < AB.b;   // data and numbers inside the break are not drawn
+const inCut = (ds, x) => ds.cuts.some(s => (x >= s.a && x <= s.b) !== !!s.keep);   // is this X cut away? A cut hides what is inside its range; a "keep" hides what is outside it (Modify tab, "Cut it")
 const shNum = id => { const v = Number($(id).value.trim()); return isFinite(v) ? v : 0; };
 let shiftStamp = 0;                              // bumps whenever any scan's shifts or smoothing change, so the moved copies are rebuilt
 // Each scan (files[i]) keeps its own lists. ds.shifts: one entry per "Shift it" click { a, b, dx, dy } (a..b is the X range moved, as shown on the graph when clicked; dx in nm, dy in %).
@@ -1683,7 +1715,7 @@ let picsAway = false;                            // Picture curve hides the past
 let pics = [], picHov = -1;                      // pictures pasted onto the graph: { img, fx, fy, fw, fh, ar, op }, the box they sit in, as fractions of the plot area so they print in the same spot
 const picRect = p => {                           // where the picture sits on the graph
   if (p.cal && view) {                           // lined up with the axes: its corners are pinned to graph values, so it follows zoom and prints in the right place
-    const X = x => G.L + (x - view.a) / (view.b - view.a) * G.pw, Y = y => G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph;
+    const X = x => G.L + xFr(x) * G.pw, Y = y => G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph;
     return { x: X(p.cal.xl), y: Y(p.cal.yt), w: X(p.cal.xr) - X(p.cal.xl), h: Y(p.cal.yb) - Y(p.cal.yt) }; }
   const bw = p.fw * G.pw, bh = (p.fh ?? p.fw * G.pw * p.ar / G.ph) * G.ph, w = Math.min(bw, bh / p.ar), h = w * p.ar;   // the printed graph is a different shape, so the picture fits inside its box (centred) and never covers anything it didn't cover on screen
   return { x: G.L + p.fx * G.pw + (bw - w) / 2, y: G.T + p.fy * G.ph + (bh - h) / 2, w, h }; };
@@ -2112,10 +2144,15 @@ function xAxisPlan(pw) {                         // the numbers along the bottom
   const d = +$("xdens").value || 0, cnt = d === 3 ? pw / 22 : pw / (light ? 85 : 135) * AX_DENS[d];
   let xt = ticks(view.a, view.b, Math.max(2, Math.floor(cnt)));
   if (d === 3) { const s = niceUp(20 * (view.b - view.a) / pw); xt = []; for (let k = Math.ceil(view.a / s - 1e-9); k * s <= view.b + s * 1e-9; k++) xt.push(+(k * s).toPrecision(12)); }   // the smallest round step that still leaves room for every number standing up
+  if (AB && xt.length > 1) {                     // with an axis break the numbers keep one round step across both sides, none inside the break
+    const tt = ticks(0, uSpan(), Math.max(2, Math.floor(cnt))), s1 = d === 3 ? niceUp(20 * uSpan() / pw) : tt.length > 1 ? tt[1] - tt[0] : xt[1] - xt[0];
+    xt = []; for (let k = Math.ceil(view.a / s1 - 1e-9); k * s1 <= view.b + s1 * 1e-9; k++) { const t = +(k * s1).toPrecision(12); if (!inBreak(t)) xt.push(t); }
+    if (xt.length < 2) xt = ticks(view.a, view.b, 2).filter(t => !inBreak(t));
+  }
   const st = xt.length > 1 ? xt[1] - xt[0] : 1;
   const dec = Math.max(0, -Math.floor(Math.log10(st) + 1e-9)), lab = d ? (t => signalMode ? String(Math.round(t)) : t.toFixed(dec)) : (t => fx(t, view.b - view.a));   // a round step: as many decimals as the step needs
   ctx.font = `15px ${(GRAPH[theme()] || {}).font || "system-ui"}`;
-  const maxW = Math.max(0, ...xt.map(t => ctx.measureText(lab(t)).width)), gap = xt.length > 1 ? st / (view.b - view.a) * pw : 1e9;
+  const maxW = Math.max(0, ...xt.map(t => ctx.measureText(lab(t)).width)), gap = xt.length > 1 ? st / uSpan() * pw : 1e9;
   let tilt = 0, ev = 1;
   if (gap < maxW + 12) { if (gap >= 25) tilt = 45; else { tilt = 90; ev = [1, 2, 5, 10, 20, 50, 100].find(n => n * gap >= 19) || 100; } }   // side by side, then slanted, then standing up (every 2nd, 5th... if still too tight)
   const extra = tilt === 45 ? Math.ceil((maxW + 15) * .71) - 15 : tilt === 90 ? Math.ceil(maxW) - 13 : 0;
@@ -2133,7 +2170,7 @@ function render() {
   let lo = Infinity, hi = -Infinity, vis = 0;
   for (const s of S) for (let i = 0; i < s.n; i++) {
     const x = s.X[i], y = ty(s.c.v[i]);
-    if (x >= view.a && x <= view.b && isFinite(y)) { vis++; if (y < lo) lo = y; if (y > hi) hi = y; }
+    if (x >= view.a && x <= view.b && isFinite(y) && !inBreak(x)) { vis++; if (y < lo) lo = y; if (y > hi) hi = y; }
   }
   for (const sp of specs) { const y = specOK(sp) && specShown(sp) && !isNmSpec(sp) ? specPlot(sp) : NaN; if (isFinite(y)) { if (lo === Infinity) lo = hi = y; if (y < lo) lo = y; if (y > hi) hi = y; } }   // keep spec lines on screen
   if (lo === Infinity) { lo = 0; hi = 1; } else if (hi === lo) { lo -= 1; hi += 1; }
@@ -2142,7 +2179,7 @@ function render() {
   const y0 = fixed("ymin"), y1 = fixed("ymax");
   if (isFinite(y0)) lo = y0; if (isFinite(y1)) hi = y1;
   if (hi <= lo) hi = lo + 1;
-  const px = x => L + (x - view.a) / (view.b - view.a) * pw, py = y => T + ph - (y - lo) / (hi - lo) * ph;
+  const px = x => L + xFr(x) * pw, py = y => T + ph - (y - lo) / (hi - lo) * ph;
   G = { L, pw, W, H, T, ph, lo, hi };
   const P0 = light ? { bg: "#fff", tick: "#000", grid: "#c8c8c8", label: "#000", title: "#000", spec: "#000", noteBg: "#fff", noteLine: "#444", noteText: "#000" }
           : GRAPH[theme()] ? GRAPH[theme()]
@@ -2171,9 +2208,17 @@ function render() {
     ctx.save(); ctx.translate(x + (XP.tilt === 45 ? 4 : 0), T + ph + 9); ctx.rotate(-XP.tilt * Math.PI / 180); ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(XP.lab(t), 0, 0); ctx.restore(); }   // tight numbers tilt (or stand up) so more of them fit
   ctx.strokeStyle = P.tick; ctx.lineWidth = 1; ctx.beginPath();           // ruler marks along the two axes: small ones every 1, longer every 5th
   ctx.moveTo(L, T); ctx.lineTo(L, T + ph); ctx.lineTo(L + pw, T + ph);
-  for (const { t, big } of minorTicks(view.a, view.b, pw)) { const x = Math.round(px(t)) + .5; ctx.moveTo(x, T + ph); ctx.lineTo(x, T + ph + (big ? 7 : 4)); }
+  for (const { t, big } of minorTicks(view.a, view.b, pw)) { if (inBreak(t)) continue; const x = Math.round(px(t)) + .5; ctx.moveTo(x, T + ph); ctx.lineTo(x, T + ph + (big ? 7 : 4)); }
   for (const { t, big } of minorTicks(lo, hi, ph)) { const y = Math.round(py(t)) + .5; ctx.moveTo(L, y); ctx.lineTo(L - (big ? 7 : 4), y); }
-  ctx.stroke(); ctx.fillStyle = P.tick; ctx.strokeStyle = P.grid;
+  ctx.stroke();
+  if (AB && AB.b > view.a && AB.a < view.b) {                           // the axis break: the axis line stops across the gap and two slanted strokes mark it
+    const xa = px(Math.max(AB.a, view.a)), xb = px(Math.min(AB.b, view.b)), yb = T + ph;
+    ctx.fillStyle = P.bg; ctx.fillRect(xa, yb - 1, xb - xa, 3);
+    ctx.strokeStyle = P.tick; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (const x of [xa, xb]) { ctx.moveTo(x - 4, yb + 7); ctx.lineTo(x + 4, yb - 7); }
+    ctx.stroke();
+  }
+  ctx.fillStyle = P.tick; ctx.strokeStyle = P.grid;
 
   ctx.textAlign = "center";                                             // title and axis labels
   if (title) { ctx.font = `600 20px ${GF}`; ctx.fillStyle = P.title; ctx.textBaseline = "top"; ctx.fillText(title, L + pw / 2, 8); }
@@ -2192,6 +2237,7 @@ function render() {
         let pen = false, prevY = 0;
         for (let i = 0; i < s.n; i++) {
           const x = s.X[i], y = ty(s.c.v[i]);
+          if (inBreak(x)) continue;                                    // inside an axis break: not drawn, the line carries on across the gap
           if (!(x >= view.a && x <= view.b) || !isFinite(y)) { pen = false; continue; }
           if (pen) { if (style === "step") ctx.lineTo(px(x), prevY); ctx.lineTo(px(x), py(y)); } else ctx.moveTo(px(x), py(y));
           pen = true; prevY = py(y);
@@ -2201,6 +2247,7 @@ function render() {
         for (let i = 0; i < s.n; i++) {
           const x = s.X[i], y = ty(s.c.v[i]);
           if (!(x >= view.a && x <= view.b) || !isFinite(y)) continue;
+          if (inBreak(x)) continue;
           const c =Math.round(px(x) - L); if (y < mn[c]) mn[c] = y; if (y > mx[c]) mx[c] = y;
         }
         for (let c = 0; c <= pw; c++) if (mx[c] > -Infinity) { ctx.lineTo(L + c, py(mx[c])); ctx.lineTo(L + c, py(mn[c])); }
@@ -2212,6 +2259,7 @@ function render() {
       for (let i = 0; i < s.n; i++) {
         const x = s.X[i], y = ty(s.c.v[i]);
         if (!(x >= view.a && x <= view.b) || !isFinite(y)) continue;
+        if (inBreak(x)) continue;
         ctx.beginPath(); ctx.arc(px(x), py(y), 2.5, 0, 7); ctx.fill();
       }
     }
@@ -2864,7 +2912,7 @@ function odoText(text, x, y, t, lh) {            // draw text with each digit ro
   }
 }
 const mouseXY = e => { const r = cv.getBoundingClientRect(); return { mx: e.clientX - r.left, my: e.clientY - r.top }; };
-const toPx = (x, y) => ({ x: G.L + (x - view.a) / (view.b - view.a) * G.pw, y: G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph });
+const toPx = (x, y) => ({ x: G.L + xFr(x) * G.pw, y: G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph });
 function noteHit(e) {                           // the note under the pointer (its box or its dot), newest on top
   if (!view || !noteBoxes.length) return null;
   const { mx, my } = mouseXY(e);
@@ -2882,7 +2930,7 @@ function anchorAt(e) {                          // a data point close to the poi
     const x = s.X[i], y = s.c.v[i]; if (!(x >= view.a && x <= view.b) || !isFinite(y)) continue;
     const p = toPx(x, plotY(y)), d = Math.hypot(p.x - mx, p.y - my); if (d < bd) { bd = d; best = { ax: x, ay: y, s }; }
   }
-  return best || { ax: view.a + (mx - G.L) / G.pw * (view.b - view.a), ay: G.hi - (my - G.T) / G.ph * (G.hi - G.lo) };
+  return best || { ax: xFromFr((mx - G.L) / G.pw), ay: G.hi - (my - G.T) / G.ph * (G.hi - G.lo) };
 }
 const rightClick = e => {
   const b = noteHit(e); if (b) return noteSel.has(b.nt) ? openGroupMenu(e) : openNotePop(e, { note: b.nt });   // on a note: edit it; on a picked one: the group menu
@@ -2984,7 +3032,7 @@ function dragDot(e, b) {                        // left-drag the dot: it slides 
   cv.setPointerCapture(e.pointerId); drag = true; hov = null; cv.style.cursor = "grabbing";
   const nt = b.nt, s = nt.sk ? active().find(x => x.box.value === nt.sk) : null;
   const move = ev => {
-    const { mx, my } = mouseXY(ev), x = view.a + Math.min(1, Math.max(0, (mx - G.L) / G.pw)) * (view.b - view.a);
+    const { mx, my } = mouseXY(ev), x = xFromFr(Math.min(1, Math.max(0, (mx - G.L) / G.pw)));
     if (s) { let bi = -1, bd = Infinity; for (let i = 0; i < s.n; i++) { const d = Math.abs(s.X[i] - x); if (d < bd && isFinite(s.c.v[i])) { bd = d; bi = i; } }
              if (bi >= 0) { nt.ax = s.X[bi]; nt.ay = s.c.v[bi]; } }                   // snap to the nearest real data point of that curve
     else { nt.ax = x; nt.ay = G.hi - Math.min(1, Math.max(0, (my - G.T) / G.ph)) * (G.hi - G.lo); }
@@ -3078,14 +3126,14 @@ renderNotes();
 
 // ---------- 6. DRAG TO SELECT, HOVER TO READ ----------
 const frac = e => (e.clientX - cv.getBoundingClientRect().left - G.L) / G.pw;
-const xAt = e => view.a + Math.min(1, Math.max(0, frac(e))) * (view.b - view.a);
+const xAt = e => xFromFr(Math.min(1, Math.max(0, frac(e))));
 const bandAt = e => {                           // which range's band the pointer is over (-1 for none)
   const f = frac(e); if (f < 0 || f > 1) return -1;
-  const x = view.a + f * (view.b - view.a);
+  const x = xFromFr(f);
   for (const k of [cur, 0, 1, 2, 3, 4, 5]) { const r = ranges[k]; if (r && shown[k] && x >= r.a && x <= r.b) return k; }
   return -1;
 };
-const okBtn = k => { const c = xBtn(k), r = ranges[k], x0 = Math.max(G.L, G.L + (r.a - view.a) / (view.b - view.a) * G.pw);
+const okBtn = k => { const c = xBtn(k), r = ranges[k], x0 = Math.max(G.L, G.L + xFr(r.a) * G.pw);
   return c.x - 30 - 13 >= x0 ? { x: c.x - 30, y: c.y } : { x: c.x, y: c.y + 30 }; };   // beside the X, or under it when the range is too narrow   // the check mark sits just left of the X
 const okBtnAt = e => {                          // which range's check mark the pointer is over (-1 for none)
   if (!view) return -1;
@@ -3099,7 +3147,7 @@ function acceptRange(k) {                        // keep range k but hide its sh
   draw();
 }
 function xBtn(k) {                              // centre of range k's little X, kept inside the plot area
-  const r = ranges[k], x1 = Math.min(G.L + G.pw, G.L + (r.b - view.a) / (view.b - view.a) * G.pw);
+  const r = ranges[k], x1 = Math.min(G.L + G.pw, G.L + xFr(r.b) * G.pw);
   return { x: x1 - 17, y: G.T + 42 };            // just under the range's label
 }
 const xBtnAt = e => {                           // which range's X the pointer is over (-1 for none)
@@ -3115,7 +3163,7 @@ cv.addEventListener("pointermove", e => {
   const mh0 = measHit(e), mv = mh0 ? mh0.l : null; if (mv !== measHov) { measHov = mv; redraw(); }   // the red X shows on the measurement you point at
   const nh = noteHit(e); cv.style.cursor = !nh && measHit(e) ? (measHit(e).part === "x" ? "pointer" : "move") : !nh && pc ? (picCal ? "crosshair" : pc.part === "x" || pc.part === "op" || pc.part === "cal" ? "pointer" : pc.part === "grip" ? "nwse-resize" : "move") : nh ? (nh.part === "dot" ? "grab" : nh.part === "grip" ? "nwse-resize" : "move") : xBtnAt(e) >= 0 || okBtnAt(e) >= 0 ? "pointer" : bandAt(e) >= 0 ? "zoom-in" : "crosshair";           // hint: a click here zooms
   if (dTab === "draw" && !signalMode) drawHover(e);                  // the Draw tab sets its own pointer and hover outline
-  const f = frac(e); hov = f >= 0 && f <= 1 ? view.a + f * (view.b - view.a) : null; hovPy = mouseXY(e).my; redraw();
+  const f = frac(e); hov = f >= 0 && f <= 1 ? xFromFr(f) : null; hovPy = mouseXY(e).my; redraw();
 });
 cv.addEventListener("pointerleave", () => { hov = null; hovPy = null; picHov = -1; measHov = null; dHov = null; redraw(); });
 
@@ -3198,14 +3246,14 @@ let modSel = "all";                              // which scan the Modify button
 const targets = () => modSel === "all" || files.length < 2 ? files : files.filter(f => f.id === +modSel);
 function refreshModFile() {                      // keep the "Change" menu in step with the loaded scans
   const sel = $("modfile"); sel.innerHTML = "";
-  if (!files.length) { showShift(); showSmooth(); showTemp(); return; }
+  if (!files.length) { showShift(); showSmooth(); showCut(); showTemp(); return; }
   files.forEach((f, i) => sel.add(new Option(f.fname + (i ? "" : " (main)"), f.id)));
   if (files.length > 1) sel.add(new Option("All files", "all"));
   if (files.length < 2) modSel = String(files[0].id);
   else if (modSel !== "all" && !files.some(f => f.id === +modSel)) modSel = "all";
-  sel.value = modSel; showShift(); showSmooth(); showTemp();
+  sel.value = modSel; showShift(); showSmooth(); showCut(); showTemp();
 }
-$("modfile").onchange = () => { modSel = $("modfile").value; showShift(); showSmooth(); showTemp(); };
+$("modfile").onchange = () => { modSel = $("modfile").value; showShift(); showSmooth(); showCut(); showTemp(); };
 const shifted = (whole = 0) => {                // an unzoomed view re-fits the moved data; a zoomed view follows a whole-data X move and otherwise stays put
   shiftStamp++; showShift();
   if (view) { if (!zoomed) view = baseView(); else if (whole) view = { a: view.a + whole, b: view.b + whole }; draw(); }
@@ -3240,6 +3288,26 @@ $("smgo").onclick = () => {
   targets().forEach(f => f.smooths.push({ ...r, w })); smoothed1();
 };
 $("smreset").onclick = () => { for (const id of ["smfrom", "smto"]) $(id).value = ""; $("smw").value = "5"; targets().forEach(f => f.smooths = []); smoothed1(); };
+
+// Cut it: hides the points between two wavelengths, on the graph only (the file is never changed). ds.cuts: one entry per click { a, b }, as shown on the graph.
+const showCut = () => { $("ctnote").textContent = noteFor("cuts", "Nothing cut", "Cut: ", s => (s.keep ? "kept only " : "") + rangeText(s)); };
+const cutDone = () => { shiftStamp++; showCut(); if (view) { if (!zoomed) view = baseView(); draw(); } };
+$("ctgo").onclick = () => {
+  const r = rangeIn("ctfrom", "ctto"); if (isWhole(r)) return;   // both boxes empty would cut everything, so it does nothing
+  const keep = $("ctmode").value === "keep";
+  targets().forEach(f => f.cuts.push({ ...r, keep })); cutDone();
+};
+$("ctreset").onclick = () => { for (const id of ["ctfrom", "ctto"]) $(id).value = ""; targets().forEach(f => f.cuts = []); cutDone(); };
+
+// Axis break: one for the whole graph (not per scan). Both boxes are needed; the gap is drawn about 3% of the full width.
+function showBreak() { $("abnote").textContent = AB ? "Break: " + +AB.a.toFixed(6) + " to " + +AB.b.toFixed(6) + " nm" : "No break"; }
+$("abgo").onclick = () => {
+  let a = readIn($("abfrom").value), b = readIn($("abto").value); if (!isFinite(a) || !isFinite(b) || a === b || !view) return;
+  if (a > b) [a, b] = [b, a];
+  const fv = fullView(), g = Math.min(0.03 * (fv.b - fv.a), (b - a) / 2);
+  AB = { a, b, g }; showBreak(); draw();
+};
+$("abreset").onclick = () => { for (const id of ["abfrom", "abto"]) $(id).value = ""; AB = null; showBreak(); if (view) draw(); };
 
 // Temperature: live, like the suite. The boxes show the first chosen scan's temperature; changing them sets every chosen scan.
 function showTemp() {
@@ -3342,7 +3410,11 @@ function moveGlide(slide) {
   glide.style.top = b.offsetTop + "px"; glide.style.height = b.offsetHeight + "px";
   glideX = x;
 }
-const glideSize = new ResizeObserver(() => { if (glide.getAnimations().length === 0) moveGlide(false); });
+function sizeDataButtons() {   // the Data tab buttons end where the last working tab (Picture to Scan) ends
+  const end = TABS.filter(t => !["play", "library", "tips"].includes(t.dataset.tab) && t.offsetWidth).pop();
+  if (end) tabRow.parentElement.style.setProperty("--tabsw", (end.offsetLeft + end.offsetWidth - TABS[0].offsetLeft) + "px");
+}
+const glideSize = new ResizeObserver(() => { sizeDataButtons(); if (glide.getAnimations().length === 0) moveGlide(false); });
 [tabRow, ...TABS].forEach(el => glideSize.observe(el));   // themes, fonts and window size all move the tabs
 function showTab(id, remember = true) {
   const slide = TABS.some(b => b.classList.contains("on") && b.dataset.tab !== id);
@@ -3353,7 +3425,7 @@ function showTab(id, remember = true) {
   $("modside").hidden = id !== "modify"; $("playside").hidden = id !== "play"; document.querySelector(".plotrow").classList.toggle("modon", id === "modify" || id === "play");   // Shift, Smooth and Temperature live beside the graph
   draw();
   $("xlim").style.visibility = $("ylim").style.visibility = id === "modify" ? "" : "hidden";   // X and Y min / max only show on the Modify tab
-  $("notesBox").style.display = $("notesBox").nextElementSibling.style.display = id === "data" ? "" : "none";   // Conditions (and the tip under them) only on the Data tab (their space stays reserved so nothing shifts)
+  $("notesBox").style.display = id === "data" ? "" : "none";   // Conditions only on the Data tab (their space stays reserved so nothing shifts)
   moveGlide(slide);
   if (remember) try { localStorage.setItem("plotTab", id); } catch (e) {}
 }
@@ -3449,11 +3521,11 @@ const dStyle = () => Object.fromEntries(STYLE_KEYS.map(k => [k, DOPT[k]]));
 const cvXY = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 function dS(s, p) {                              // a stored point to canvas pixels: data units, or fractions of the plot area for drawings pinned to the frame
   return s.pin === "frame" ? [G.L + p[0] * G.pw, G.T + p[1] * G.ph]
-    : [G.L + (p[0] - view.a) / (view.b - view.a) * G.pw, G.T + G.ph - (p[1] - G.lo) / (G.hi - G.lo) * G.ph];
+    : [G.L + xFr(p[0]) * G.pw, G.T + G.ph - (p[1] - G.lo) / (G.hi - G.lo) * G.ph];
 }
 function dP(pin, x, y) {                         // canvas pixels back to a stored point
   return pin === "frame" ? [(x - G.L) / G.pw, (y - G.T) / G.ph]
-    : [view.a + (x - G.L) / G.pw * (view.b - view.a), G.lo + (G.T + G.ph - y) / G.ph * (G.hi - G.lo)];
+    : [xFromFr((x - G.L) / G.pw), G.lo + (G.T + G.ph - y) / G.ph * (G.hi - G.lo)];
 }
 function lineW(s) { return s.t === "hl" ? Math.max(s.w * 3, 10) : s.w; }   // the highlighter is a wide marker
 function DASH(d, w) { return d === "dash" ? [w * 3, w * 2] : d === "dot" ? [0.1, w * 2.2] : d === "dashdot" ? [w * 4, w * 2, 0.1, w * 2] : []; }
@@ -3750,7 +3822,7 @@ $("csv").onclick = () => {                       // every column, only the rows 
     if (!signalMode && c === cols[0]) return edited && XS[k] !== X[i] ? String(XS[k]) : c.raw[i];
     const fb = fxBase.get(c), y = edited ? PY.get(c)[k] : c.v[i]; return y !== (fb ? fb[i] : c.v[i]) ? String(rnd(y)) : c.raw[i];
   };
-  for (let k = 0; k < n; k++) { const i = sh && sh.ord ? sh.ord[k] : k; if (XS[k] >= r.a && XS[k] <= r.b) lines.push(cols.map(c => esc(cell(c, i, k))).join(",")); }
+  for (let k = 0; k < n; k++) { const i = sh && sh.ord ? sh.ord[k] : k; if (XS[k] >= r.a && XS[k] <= r.b && !inCut(files[0], XS[k])) lines.push(cols.map(c => esc(cell(c, i, k))).join(",")); }
   const tag = [bent && "bent", edited && "edited", ranges[cur] && "range"].filter(Boolean).join(" ");   // the suggested name says what was done to it
   saveAs(new Blob([lines.join("\n")], { type: "text/csv" }), shortName(files[0].fname) + (tag ? " " + tag : "") + ".csv");
 };
@@ -4215,7 +4287,7 @@ cv.addEventListener("pointerdown", e => {
   if (!fxBendOn || !view || e.button !== 0 || e.ctrlKey) return;
   const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
   if (mx < G.L || mx > G.L + G.pw || my < G.T || my > G.T + G.ph) return;
-  const pxx = x => G.L + (x - view.a) / (view.b - view.a) * G.pw, pyy = y => G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph;
+  const pxx = x => G.L + xFr(x) * G.pw, pyy = y => G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph;
   let best = null, bd = 1e9, bi = 0;
   for (const o of fxCols()) for (let i = 0; i < o.s.n; i++) {                 // the curve point nearest the pointer
     const x = o.s.X[i], y = o.s.c.v[i]; if (!(x >= view.a && x <= view.b) || !isFinite(y)) continue;
@@ -5266,7 +5338,7 @@ async function playTour(speed = 1) {
     try { ripple(); ptr("pointerdown", a.x, a.y, ctrl); await sleep(150); await glide(b.x, b.y, ms, (x, y) => ptr("pointermove", x, y, ctrl)); ptr("pointerup", b.x, b.y, ctrl); }
     finally { delete cv.setPointerCapture; delete cv.releasePointerCapture; key.hidden = true; }
   }
-  const toPx = (x, y) => { const r = cv.getBoundingClientRect(); return { x: r.left + G.L + (x - view.a) / (view.b - view.a) * G.pw, y: r.top + G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph }; };
+  const toPx = (x, y) => { const r = cv.getBoundingClientRect(); return { x: r.left + G.L + xFr(x) * G.pw, y: r.top + G.T + G.ph - (y - G.lo) / (G.hi - G.lo) * G.ph }; };
   const rise = (ds, level) => { const x = ds.cols[0].v, y = ds.cols[1].v; for (let i = 1; i < x.length; i++) if (y[i - 1] < level && y[i] >= level) return x[i - 1] + (x[i] - x[i - 1]) * (level - y[i - 1]) / (y[i] - y[i - 1]); return NaN; };
 
   try {
