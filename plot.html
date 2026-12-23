@@ -2211,12 +2211,14 @@ function render() {
   for (const { t, big } of minorTicks(view.a, view.b, pw)) { if (inBreak(t)) continue; const x = Math.round(px(t)) + .5; ctx.moveTo(x, T + ph); ctx.lineTo(x, T + ph + (big ? 7 : 4)); }
   for (const { t, big } of minorTicks(lo, hi, ph)) { const y = Math.round(py(t)) + .5; ctx.moveTo(L, y); ctx.lineTo(L - (big ? 7 : 4), y); }
   ctx.stroke();
-  if (AB && AB.b > view.a && AB.a < view.b) {                           // the axis break: the axis line stops across the gap and two slanted strokes mark it
+  if (AB && AB.b > view.a && AB.a < view.b) {                           // the axis break: the axis line stops across the gap and a jagged zigzag marks it
     const xa = px(Math.max(AB.a, view.a)), xb = px(Math.min(AB.b, view.b)), yb = T + ph;
     ctx.fillStyle = P.bg; ctx.fillRect(xa, yb - 1, xb - xa, 3);
-    ctx.strokeStyle = P.tick; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (const x of [xa, xb]) { ctx.moveTo(x - 4, yb + 7); ctx.lineTo(x + 4, yb - 7); }
-    ctx.stroke();
+    ctx.strokeStyle = P.tick; ctx.lineWidth = 1.5; ctx.lineJoin = "miter"; ctx.beginPath();
+    const teeth = Math.max(3, Math.round((xb - xa) / 5)); ctx.moveTo(xa, yb);
+    for (let k = 1; k < teeth; k++) ctx.lineTo(xa + (xb - xa) * k / teeth, yb + (k % 2 ? -6 : 6));
+    ctx.lineTo(xb, yb);
+    ctx.stroke(); ctx.lineJoin = "round";
   }
   ctx.fillStyle = P.tick; ctx.strokeStyle = P.grid;
 
@@ -3205,6 +3207,8 @@ function lineDraw(e) {                          // Ctrl + drag: draw a line (or 
   cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
 }
 cv.addEventListener("contextmenu", e => e.preventDefault());
+const FILL_PAIRS = {};                           // the Modify tab's Range boxes: click into one, then drag on the graph to fill both
+for (const [a, b] of [["shfrom", "shto"], ["smfrom", "smto"], ["ctfrom", "ctto"], ["abfrom", "abto"]]) FILL_PAIRS[a] = FILL_PAIRS[b] = [a, b];
 cv.addEventListener("pointerdown", e => {
   if (!view) return;
   if (dTab === "draw" && e.button === 0 && !signalMode) return drawDown(e);   // Draw tab: a left drag draws (right-drag still zooms)
@@ -3217,6 +3221,20 @@ cv.addEventListener("pointerdown", e => {
   const letGo = noteSel.size > 0; if (letGo) { noteSel.clear(); redraw(true); }   // a press anywhere else lets the picked notes go
   const mh = measHit(e); if (mh) { if (mh.part === "x") { lines = lines.filter(x => x !== mh.l); renderLines(); return draw(); } return dragMeas(e, mh); }   // a measurement: its X removes it, its label drags
   const pc = picAt(e); if (pc) { if (pc.part === "x") { pics.splice(pc.i, 1); picHov = -1; return draw(); } if (pc.part === "cal") return calStart(pc.i); if (pc.part === "op") { const p = pics[pc.i], o = p.op ?? 1; p.op = o > .8 ? .75 : o > .55 ? .5 : o > .3 ? .25 : 1; say("Picture shown at " + Math.round(p.op * 100) + "%. Scroll over it to fine-tune."); return redraw(); } return dragPic(e, pc); }   // or a pasted picture
+  const fp = dTab === "modify" ? FILL_PAIRS[document.activeElement && document.activeElement.id] : null;   // the cursor is blinking in a Modify Range box: a drag fills that pair instead of making a range
+  if (fp) {
+    cv.setPointerCapture(e.pointerId); drag = true; hov = null;
+    const x0 = xAt(e), sx = e.clientX, was = { r: ranges[cur], s: shown[cur], d: dragged[cur] }; let moved = false;
+    const move = ev => { if (Math.abs(ev.clientX - sx) > 4) moved = true;
+      if (!moved) return;
+      const a = ev.shiftKey ? Math.round(x0) : x0, b = ev.shiftKey ? Math.round(xAt(ev)) : xAt(ev);
+      if (a !== b) { const lo = Math.min(a, b), hi = Math.max(a, b); $(fp[0]).value = +lo.toFixed(2); $(fp[1]).value = +hi.toFixed(2);
+        ranges[cur] = { a: lo, b: hi }; shown[cur] = true; dragged[cur] = false; redraw(true); } };   // the blue band is only a preview while dragging
+    const up = () => { cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up); cv.removeEventListener("pointercancel", up);
+      drag = false; ranges[cur] = was.r; shown[cur] = was.s; dragged[cur] = was.d; redraw(true); $(fp[0]).focus(); };   // the cursor goes back into the box, ready to drag again
+    cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+    return;
+  }
   cv.setPointerCapture(e.pointerId); drag = true; hov = null;
   const x0 = xAt(e), sx = e.clientX, hit = bandAt(e); let moved = false;
   const snap = (x, ev) => ev.shiftKey ? Math.round(x) : x;   // hold Shift: snap to whole nanometres
