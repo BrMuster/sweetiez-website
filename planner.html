@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page Press</title>
+<style>
+  :root { --bg: #f4f1ec; --card: #fff; --ink: #1f2933; --muted: #6b7680; --line: #ddd7cd; --accent: #0f7b8a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14191f; --card: #1d252d; --ink: #e8edf1; --muted: #93a0ab; --line: #2b3640; --accent: #4fc3d3; }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; padding: .7rem 1rem; border-bottom: 1px solid var(--line); }
+  header a { color: var(--muted); text-decoration: none; }
+  header h1 { font-size: 1.15rem; margin-right: auto; }
+  button, select, input, textarea { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: .3rem .6rem; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.go { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+  input[type=color] { padding: 0; width: 3rem; height: 1.9rem; }
+  input[type=number] { width: 5.5rem; }
+  .app { display: grid; grid-template-columns: 250px 1fr 250px; gap: 1rem; padding: 1rem; align-items: start; }
+  @media (max-width: 900px) { .app { grid-template-columns: 1fr; } .stage { order: -1; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .8rem; }
+  .panel h2 { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: .9rem 0 .4rem; }
+  .panel h2:first-child { margin-top: 0; }
+  .btns { display: flex; flex-wrap: wrap; gap: .35rem; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .35rem 0; }
+  label.wide { display: block; }
+  label.wide textarea, label.wide input, label.wide select, .panel > select { width: 100%; }
+  textarea { resize: vertical; min-height: 4.5rem; }
+  .hint { color: var(--muted); font-size: .85rem; margin-top: .5rem; }
+  .stage { display: flex; justify-content: center; min-width: 0; overflow: auto; }
+  #page { background: #fff; box-shadow: 0 6px 24px #0003; touch-action: none; user-select: none; flex: none; }
+  #page .hit { fill: transparent; cursor: move; }
+  #page .sel { fill: none; stroke: #0f7b8a; stroke-width: .4; stroke-dasharray: 1.5 1; pointer-events: none; }
+  #page .handle { fill: #0f7b8a; cursor: nwse-resize; }
+  #sheet { display: none; }
+
+  @media print {
+    body { background: #fff; }
+    header, .app { display: none !important; }
+    #sheet { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; overflow: hidden; }
+    #sheet svg { display: block; flex: none; }
+  }
+</style>
+<style id="pageRule"></style>
+</head>
+<body>
+<header>
+  <a href="./">&larr; Home</a>
+  <h1>Page Press</h1>
+  <button id="undo">Undo</button>
+  <button class="go" id="print">Print</button>
+</header>
+
+<div class="app">
+  <aside class="panel">
+    <h2>Start from</h2>
+    <div class="btns" id="starters"></div>
+    <h2>Page size</h2>
+    <select id="size"></select>
+    <div id="custom" hidden>
+      <label>Width mm <input type="number" id="cw" min="30" max="200"></label>
+      <label>Height mm <input type="number" id="ch" min="30" max="260"></label>
+    </div>
+    <h2>Add a piece</h2>
+    <div class="btns" id="adders"></div>
+    <h2>My templates</h2>
+    <label class="wide"><input id="name" placeholder="Template name" maxlength="40"></label>
+    <div class="btns"><button id="save">Save</button></div>
+    <label class="wide"><select id="saved"></select></label>
+    <div class="btns"><button id="load">Open</button><button id="del">Delete</button></div>
+    <div class="btns" style="margin-top:.35rem"><button id="export">Download file</button><button id="import">Open file</button></div>
+    <input type="file" id="file" accept=".json" hidden>
+    <div class="hint">Saved in this browser only. Download a file to keep a backup.</div>
+  </aside>
+
+  <main class="stage"><svg id="page" xmlns="http://www.w3.org/2000/svg"></svg></main>
+
+  <aside class="panel">
+    <h2>Selected piece</h2>
+    <div id="props"></div>
+    <h2>Snap to</h2>
+    <select id="snap">
+      <option value="1">1 mm</option>
+      <option value="3.7" selected>3.7 mm (planner grid)</option>
+      <option value="5">5 mm</option>
+      <option value="0.1">Off</option>
+    </select>
+    <h2>Printing</h2>
+    <label>Paper <select id="paper"><option value="letter">Letter</option><option value="a4">A4</option></select></label>
+    <label>Cut line <input type="checkbox" id="cut" checked></label>
+    <label>Fill the sheet <input type="checkbox" id="fill" checked></label>
+    <div class="hint" id="fit"></div>
+    <div class="hint">In the print box set Scale to 100% (Actual size) and turn Headers and footers off.</div>
+  </aside>
+</div>
+
+<div id="sheet"></div>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+const SIZES = {
+  a6: ["A6 (Original size)", 105, 148],
+  a5: ["A5 (Cousin size)", 148, 210],
+  weeks: ["Weeks size", 95, 186],
+  half: ["Mini card (half A6)", 105, 74],
+  strip: ["Narrow strip", 50, 148],
+  custom: ["Custom", 90, 120]
+};
+const PAPERS = { letter: [215.9, 279.4], a4: [210, 297] };
+const MARGIN = 3;  // mm of white edge left on the printed sheet
+const FONTS = { Sans: "'Segoe UI', Arial, sans-serif", Serif: "Georgia, 'Times New Roman', serif", Hand: "'Segoe Print', 'Comic Sans MS', cursive", Mono: "Consolas, 'Courier New', monospace" };
+
+// Each kind of piece: button label and starting values (sizes in mm, text size in points)
+const KINDS = {
+  text:  ["Text",     { w: 60, h: 10, text: "Title", size: 14, font: "Serif", align: "start", bold: true }],
+  lines: ["Lines",    { w: 80, h: 45, gap: 6 }],
+  grid:  ["Grid",     { w: 74, h: 44.4, gap: 3.7 }],
+  dots:  ["Dots",     { w: 74, h: 44.4, gap: 3.7 }],
+  check: ["Checklist",{ w: 70, h: 40, gap: 7, text: "", size: 9, font: "Sans" }],
+  track: ["Tracker",  { w: 90, h: 30, cols: 7, text: "Water\nWalk\nRead", heads: "M T W T F S S", size: 8, font: "Sans" }],
+  month: ["Month",    { w: 90, h: 70, rows: 5, size: 7, font: "Sans", monday: false }],
+  box:   ["Box",      { w: 50, h: 30, round: 2, fill: "#ffffff", filled: false }]
+};
+
+const P = (type, x, y, extra) => ({ type, x, y, color: type === "text" || type === "box" ? "#333333" : "#999999", ...KINDS[type][1], ...extra });
+const STARTERS = {
+  "Blank": () => [],
+  "Daily": () => [P("text", 7.4, 7.4, { text: "Today", w: 90 }), P("text", 7.4, 18.5, { text: "date:", size: 9, bold: false, w: 90 }),
+                  P("check", 7.4, 29.6, { w: 90, h: 35 }), P("text", 7.4, 70.3, { text: "Notes", size: 11, w: 90 }), P("dots", 7.4, 81.4, { w: 88.8, h: 59.2 })],
+  "To-do": () => [P("text", 7.4, 7.4, { text: "To do", w: 90, align: "middle" }), P("check", 7.4, 22.2, { w: 90, h: 119 })],
+  "Habits": () => [P("text", 7.4, 7.4, { text: "This week", w: 90 }), P("track", 7.4, 22.2, { w: 90, h: 55, text: "Water\nWalk\nRead\nStretch\nSleep early" }),
+                   P("lines", 7.4, 85.1, { w: 90, h: 54 })],
+  "Meals": () => [P("text", 7.4, 7.4, { text: "Meals", w: 90 }), P("track", 7.4, 22.2, { w: 90, h: 70, cols: 3, heads: "B L D", text: "Mon\nTue\nWed\nThu\nFri\nSat\nSun" }),
+                  P("text", 7.4, 96.2, { text: "Groceries", size: 11, w: 90 }), P("check", 7.4, 107.3, { w: 90, h: 35, gap: 6 })]
+};
+
+const clean = () => ({ name: "", size: "a6", w: 105, h: 148, items: STARTERS.Daily() });
+let doc = clean(), sel = -1, history = [];
+
+// ---------- safety net: anything loaded from storage or a file is tidied first ----------
+const num = (v, lo, hi, d) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d;
+function tidy(d) {
+  if (!d || !Array.isArray(d.items)) throw new Error("not a template");
+  return {
+    name: String(d.name || "").slice(0, 40),
+    size: Object.hasOwn(SIZES, d.size) ? d.size : "a6",
+    w: num(d.w, 30, 200, 105), h: num(d.h, 30, 260, 148),
+    items: d.items.slice(0, 200).filter(i => i && Object.hasOwn(KINDS, i.type)).map(i => {
+      const o = P(i.type, num(i.x, -50, 260, 5), num(i.y, -50, 300, 5));
+      o.w = num(i.w, 4, 260, o.w); o.h = num(i.h, 4, 300, o.h);
+      for (const [k, lo, hi] of [["gap", 2, 30], ["size", 4, 72], ["cols", 1, 31], ["rows", 4, 6], ["round", 0, 20]]) if (k in o) o[k] = num(i[k], lo, hi, o[k]);
+      for (const k of ["text", "heads"]) if (k in o && typeof i[k] === "string") o[k] = i[k].slice(0, 2000);
+      for (const k of ["color", "fill"]) if (/^#[0-9a-f]{6}$/i.test(i[k])) o[k] = i[k];
+      for (const k of ["bold", "monday", "filled"]) if (k in o) o[k] = !!i[k];
+      if ("font" in o && Object.hasOwn(FONTS, i.font)) o.font = i.font;
+      if ("align" in o && ["start", "middle", "end"].includes(i.align)) o.align = i.align;
+      return o;
+    })
+  };
+}
+
+// ---------- drawing (1 SVG unit = 1 mm) ----------
+const el = (tag, attrs, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.append(e);
+  return e;
+};
+const mm = pt => pt * 0.3528;
+const pageSize = () => doc.size === "custom" ? [doc.w, doc.h] : SIZES[doc.size].slice(1);
+const ruler = document.createElement("canvas").getContext("2d");
+
+function words(g, str, x, y, o, extra = {}) {
+  const t = el("text", { x, y, "font-size": mm(o.size), "font-family": FONTS[o.font], fill: o.color, ...extra }, g);
+  t.textContent = str;
+  return t;
+}
+function wrap(o) {  // break long text so it stays inside its box
+  ruler.font = `${o.bold ? "bold " : ""}100px ${FONTS[o.font]}`;
+  const wide = s => ruler.measureText(s).width / 100 * mm(o.size), out = [];
+  for (const para of o.text.split("\n")) {
+    let line = "";
+    for (const w of para.split(" ")) {
+      if (line && wide(line + " " + w) > o.w) { out.push(line); line = w; } else line = line ? line + " " + w : w;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+const DRAW = {
+  text(g, o) {
+    const x = o.align === "middle" ? o.x + o.w / 2 : o.align === "end" ? o.x + o.w : o.x;
+    wrap(o).forEach((line, i) => words(g, line, x, o.y + mm(o.size) * (0.95 + i * 1.25), o, { "text-anchor": o.align, "font-weight": o.bold ? "bold" : "normal" }));
+  },
+  lines(g, o) {
+    let d = "";
+    for (let y = o.gap; y <= o.h + .01; y += o.gap) d += `M${o.x} ${o.y + y}h${o.w}`;
+    el("path", { d, stroke: o.color, "stroke-width": .2, fill: "none" }, g);
+  },
+  grid(g, o) {
+    const nx = Math.max(1, Math.floor(o.w / o.gap + .01)), ny = Math.max(1, Math.floor(o.h / o.gap + .01));
+    let d = "";
+    for (let i = 0; i <= nx; i++) d += `M${o.x + i * o.gap} ${o.y}v${ny * o.gap}`;
+    for (let j = 0; j <= ny; j++) d += `M${o.x} ${o.y + j * o.gap}h${nx * o.gap}`;
+    el("path", { d, stroke: o.color, "stroke-width": .15, fill: "none" }, g);
+  },
+  dots(g, o) {
+    let d = "";  // zero-length strokes with round ends print as neat dots
+    for (let y = 0; y <= o.h + .01; y += o.gap) for (let x = 0; x <= o.w + .01; x += o.gap) d += `M${o.x + x} ${o.y + y}h0`;
+    el("path", { d, stroke: o.color, "stroke-width": .5, "stroke-linecap": "round", fill: "none" }, g);
+  },
+  check(g, o) {
+    const names = o.text.split("\n"), side = Math.min(3.5, o.gap * .6);
+    for (let i = 0; (i + 1) * o.gap <= o.h + .01; i++) {
+      const base = o.y + (i + 1) * o.gap - 1;
+      el("rect", { x: o.x, y: base - side, width: side, height: side, rx: .5, fill: "none", stroke: o.color, "stroke-width": .25 }, g);
+      el("path", { d: `M${o.x + side + 2} ${base}H${o.x + o.w}`, stroke: o.color, "stroke-width": .15 }, g);
+      if (names[i]) words(g, names[i], o.x + side + 3, base - .8, o, { fill: "#333333" });
+    }
+  },
+  track(g, o) {
+    const names = o.text.split("\n"), heads = o.heads.trim().split(/\s+/);
+    const label = o.w * .3, head = 5, cw = (o.w - label) / o.cols, rh = (o.h - head) / names.length;
+    let d = "";
+    for (let j = 0; j <= names.length; j++) d += `M${o.x} ${o.y + head + j * rh}h${o.w}`;
+    for (let i = 0; i <= o.cols; i++) d += `M${o.x + label + i * cw} ${o.y}v${o.h}`;
+    el("path", { d, stroke: o.color, "stroke-width": .2, fill: "none" }, g);
+    for (let i = 0; i < o.cols; i++) words(g, heads[i] || "", o.x + label + (i + .5) * cw, o.y + head - 1.4, o, { "text-anchor": "middle", fill: "#333333" });
+    names.forEach((n, j) => words(g, n, o.x + .5, o.y + head + (j + .5) * rh + mm(o.size) * .35, o, { fill: "#333333" }));
+  },
+  month(g, o) {
+    const days = o.monday ? "Mon Tue Wed Thu Fri Sat Sun" : "Sun Mon Tue Wed Thu Fri Sat";
+    const head = 5, cw = o.w / 7, rh = (o.h - head) / o.rows;
+    let d = "";
+    for (let j = 0; j <= o.rows; j++) d += `M${o.x} ${o.y + head + j * rh}h${o.w}`;
+    for (let i = 0; i <= 7; i++) d += `M${o.x + i * cw} ${o.y + head}v${o.h - head}`;
+    el("path", { d, stroke: o.color, "stroke-width": .2, fill: "none" }, g);
+    days.split(" ").forEach((n, i) => words(g, n, o.x + (i + .5) * cw, o.y + head - 1.4, o, { "text-anchor": "middle", fill: "#333333" }));
+  },
+  box(g, o) {
+    el("rect", { x: o.x, y: o.y, width: o.w, height: o.h, rx: o.round, fill: o.filled ? o.fill : "none", stroke: o.color, "stroke-width": .35 }, g);
+  }
+};
+
+function paint(svg) {  // the page exactly as it will print (no editing handles)
+  const [w, h] = pageSize();
+  svg.replaceChildren();
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  for (const o of doc.items) DRAW[o.type](el("g", {}, svg), o);
+}
+
+function render() {
+  const svg = $("page"), [w, h] = pageSize();
+  paint(svg);
+  const scale = Math.max(1.5, Math.min(($("page").parentElement.clientWidth - 4) / w, (innerHeight - 100) / h, 6));
+  svg.setAttribute("width", w * scale); svg.setAttribute("height", h * scale);
+  doc.items.forEach((o, i) => el("rect", { x: o.x, y: o.y, width: o.w, height: o.h, class: "hit", "data-i": i }, svg));
+  const o = doc.items[sel];
+  if (o) {
+    el("rect", { x: o.x, y: o.y, width: o.w, height: o.h, class: "sel" }, svg);
+    el("rect", { x: o.x + o.w - 2, y: o.y + o.h - 2, width: 4, height: 4, class: "handle" }, svg);
+  }
+  const n = layout();
+  $("fit").textContent = n.count ? `${n.count} fit on one sheet (${n.landscape ? "landscape" : "portrait"}).` : "This page is too big for that paper.";
+  try { localStorage.setItem("pagepress.current", JSON.stringify(doc)); } catch (e) {}
+}
+
+// ---------- undo ----------
+function remember() { history.push(JSON.stringify(doc)); if (history.length > 100) history.shift(); }
+function undo() { if (!history.length) return; doc = JSON.parse(history.pop()); sel = -1; syncAll(); }
+
+// ---------- dragging ----------
+const snap = v => { const s = +$("snap").value; return Math.round(Math.round(v / s) * s * 10) / 10; };
+const point = e => new DOMPoint(e.clientX, e.clientY).matrixTransform($("page").getScreenCTM().inverse());
+let drag = null;
+$("page").addEventListener("pointerdown", e => {
+  const resize = e.target.classList.contains("handle");
+  if (!resize) sel = e.target.dataset.i === undefined ? -1 : +e.target.dataset.i;
+  const o = doc.items[sel];
+  if (o) { const p = point(e); drag = { resize, px: p.x, py: p.y, x: o.x, y: o.y, w: o.w, h: o.h, moved: false }; $("page").setPointerCapture(e.pointerId); }
+  props(); render();
+});
+$("page").addEventListener("pointermove", e => {
+  if (!drag) return;
+  const p = point(e), dx = p.x - drag.px, dy = p.y - drag.py, o = doc.items[sel];
+  if (!drag.moved) { if (Math.hypot(dx, dy) < 1) return; remember(); drag.moved = true; }
+  if (drag.resize) { o.w = Math.max(4, snap(drag.w + dx)); o.h = Math.max(4, snap(drag.h + dy)); }
+  else { o.x = snap(drag.x + dx); o.y = snap(drag.y + dy); }
+  render();
+});
+for (const t of ["pointerup", "pointercancel"]) $("page").addEventListener(t, () => drag = null);
+
+function copyPiece() {
+  remember();
+  const o = { ...doc.items[sel] }; o.x += 3.7; o.y += 3.7;
+  sel = doc.items.push(o) - 1; props(); render();
+}
+function removePiece() { remember(); doc.items.splice(sel, 1); sel = -1; props(); render(); }
+
+addEventListener("keydown", e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+  const o = doc.items[sel];
+  if (!o) return;
+  const step = e.shiftKey ? 5 : .5, move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (move) { e.preventDefault(); remember(); o.x += move[0]; o.y += move[1]; render(); }
+  else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removePiece(); }
+});
+
+// ---------- the "Selected piece" panel ----------
+const FIELDS = {
+  text:  [["text", "Words", "area"], ["size", "Text size", 4, 72], ["font", "Font", FONTS], ["align", "Align", { start: "Left", middle: "Center", end: "Right" }], ["bold", "Bold", "tick"]],
+  lines: [["gap", "Line spacing mm", 2, 30]],
+  grid:  [["gap", "Square size mm", 2, 30]],
+  dots:  [["gap", "Dot spacing mm", 2, 30]],
+  check: [["text", "Items (one per line, or leave empty)", "area"], ["gap", "Row height mm", 3, 30], ["size", "Text size", 4, 30], ["font", "Font", FONTS]],
+  track: [["text", "Rows (one per line)", "area"], ["heads", "Column headings (spaces between)", "line"], ["cols", "Columns", 1, 31], ["size", "Text size", 4, 30], ["font", "Font", FONTS]],
+  month: [["rows", "Weeks", 4, 6], ["monday", "Starts Monday", "tick"], ["size", "Text size", 4, 20], ["font", "Font", FONTS]],
+  box:   [["round", "Round corners mm", 0, 20], ["filled", "Fill it", "tick"], ["fill", "Fill color", "color"]]
+};
+function props() {
+  const box = $("props"), o = doc.items[sel];
+  box.replaceChildren();
+  if (!o) { box.innerHTML = '<div class="hint">Click a piece on the page. Drag to move it, drag the little square to resize it.</div>'; return; }
+  for (const [key, title, kind, max] of [...FIELDS[o.type], ["color", "Color", "color"]]) {
+    const label = document.createElement("label");
+    let input;
+    if (kind === "area") input = document.createElement("textarea");
+    else if (typeof kind === "object") {
+      input = document.createElement("select");
+      for (const [v, t] of Object.entries(kind)) input.add(new Option(key === "font" ? v : t, v));
+    } else {
+      input = document.createElement("input");
+      input.type = typeof kind === "number" ? "number" : kind === "tick" ? "checkbox" : kind === "color" ? "color" : "text";
+      if (typeof kind === "number") { input.min = kind; input.max = max; input.step = key === "gap" ? .1 : 1; }
+    }
+    if (kind === "tick") input.checked = o[key]; else input.value = o[key];
+    if (kind === "area" || kind === "line") label.className = "wide";
+    let saved = false;
+    input.addEventListener("input", () => {
+      let v = kind === "tick" ? input.checked : input.value;
+      if (typeof kind === "number") { if (input.value === "" || +v < kind || +v > max) return; v = +v; }
+      if (!saved) { remember(); saved = true; }
+      o[key] = v; render();
+    });
+    input.addEventListener("change", () => saved = false);
+    label.append(title, input); box.append(label);
+  }
+  const row = document.createElement("div"); row.className = "btns";
+  for (const [t, f] of [["Copy", copyPiece], ["Delete", removePiece], ["Send to back", () => { remember(); doc.items.unshift(doc.items.splice(sel, 1)[0]); sel = 0; render(); }]]) {
+    const b = document.createElement("button"); b.textContent = t; b.onclick = f; row.append(b);
+  }
+  box.append(row);
+}
+
+// ---------- printing ----------
+function layout() {  // try the sheet both ways and keep whichever fits more copies
+  const [w, h] = pageSize(), [pw, ph] = PAPERS[$("paper").value];
+  const count = (W, H) => Math.floor((W - MARGIN * 2) / w) * Math.floor((H - MARGIN * 2) / h);
+  const tall = count(pw, ph), wide = count(ph, pw), landscape = wide > tall;
+  return { landscape, count: Math.max(0, tall, wide), paper: landscape ? [ph, pw] : [pw, ph] };
+}
+function buildSheet() {
+  const [w, h] = pageSize(), L = layout(), [pw, ph] = L.paper, sheet = $("sheet");
+  $("pageRule").textContent = `@page { size: ${pw}mm ${ph}mm; margin: 0; } @media print { #sheet { width: ${pw}mm; height: ${ph - 1}mm; padding: 0 ${MARGIN - 1}mm; } }`;
+  sheet.replaceChildren();
+  const copies = $("fill").checked ? Math.max(1, L.count) : 1;
+  for (let i = 0; i < copies; i++) {
+    const svg = el("svg", { width: w + "mm", height: h + "mm" }, sheet);
+    paint(svg);
+    if ($("cut").checked) el("rect", { x: 0, y: 0, width: w, height: h, fill: "none", stroke: "#bbbbbb", "stroke-width": .2, "stroke-dasharray": "2 2" }, svg);
+  }
+}
+addEventListener("beforeprint", buildSheet);
+$("print").onclick = () => print();
+
+// ---------- saving ----------
+const shelf = () => { try { return JSON.parse(localStorage.getItem("pagepress.saved")) || {}; } catch (e) { return {}; } };
+function listSaved() {
+  $("saved").replaceChildren();
+  const names = Object.keys(shelf()).sort();
+  for (const n of names) $("saved").add(new Option(n, n));
+  if (!names.length) $("saved").add(new Option("(nothing saved yet)", ""));
+}
+function store(s) { try { localStorage.setItem("pagepress.saved", JSON.stringify(s)); } catch (e) { alert("This browser would not let me save. Use Download file instead."); } listSaved(); }
+$("save").onclick = () => {
+  const s = shelf(), n = $("name").value.trim();
+  if (!n) { alert("Give it a name first."); return; }
+  if (Object.hasOwn(s, n) && !confirm(`Replace the saved "${n}"?`)) return;
+  doc.name = n; s[n] = doc; store(s); $("saved").value = n;
+};
+$("load").onclick = () => {
+  const s = shelf(), n = $("saved").value;
+  if (!Object.hasOwn(s, n)) return;
+  remember(); doc = tidy(s[n]); sel = -1; syncAll();
+};
+$("del").onclick = () => {
+  const s = shelf(), n = $("saved").value;
+  if (Object.hasOwn(s, n) && confirm(`Delete "${n}"?`)) { delete s[n]; store(s); }
+};
+$("export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 1)], { type: "application/json" }));
+  a.download = (doc.name || $("name").value.trim() || "planner-template").replace(/[^\w -]/g, "") + ".json";
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$("import").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0]; $("file").value = "";
+  if (!f) return;
+  try { const next = tidy(JSON.parse(await f.text())); remember(); doc = next; sel = -1; syncAll(); }
+  catch (e) { alert("That file is not a Page Press template."); }
+};
+
+// ---------- setup ----------
+for (const [k, [title]] of Object.entries(SIZES)) $("size").add(new Option(title, k));
+for (const [k, [title]] of Object.entries(KINDS)) {
+  const b = document.createElement("button"); b.textContent = "+ " + title;
+  b.onclick = () => { remember(); const o = P(k, 7.4, 7.4), [w, h] = pageSize(); o.w = Math.min(o.w, w - 10); o.h = Math.min(o.h, h - 10); sel = doc.items.push(o) - 1; props(); render(); };
+  $("adders").append(b);
+}
+for (const [name, make] of Object.entries(STARTERS)) {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => {  // starters are drawn for A6, then stretched to whatever size is chosen
+    remember();
+    const [w, h] = pageSize(), sx = w / 105, sy = h / 148;
+    doc.items = make().map(o => ({ ...o, x: o.x * sx, y: o.y * sy, w: o.w * sx, h: o.h * sy }));
+    sel = -1; syncAll();
+  };
+  $("starters").append(b);
+}
+function syncAll() {
+  $("size").value = doc.size; $("name").value = doc.name;
+  $("custom").hidden = doc.size !== "custom"; $("cw").value = doc.w; $("ch").value = doc.h;
+  props(); render();
+}
+$("size").onchange = () => { remember(); doc.size = $("size").value; syncAll(); };
+for (const [id, key, lo, hi] of [["cw", "w", 30, 200], ["ch", "h", 30, 260]]) $(id).onchange = () => { remember(); doc[key] = num($(id).value, lo, hi, doc[key]); syncAll(); };
+$("paper").onchange = render;
+$("undo").onclick = undo;
+addEventListener("resize", render);
+
+try { doc = tidy(JSON.parse(localStorage.getItem("pagepress.current"))); } catch (e) {}
+listSaved();
+syncAll();
+</script>
+</body>
+</html>
