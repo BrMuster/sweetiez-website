@@ -117,6 +117,17 @@
   .hero.plotbg h1, .hero.logo h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* 6. ACTION BAR: big green button + small label/value stat blocks */
+  /* Page Press: a weekly-spread banner (the picture is drawn by plannerBanner() in the script below) */
+  .hero.planner { background: #f4f1ea var(--planner) center / 100% 100% no-repeat !important; background-blend-mode: normal !important; }
+  .hero.planner::before, .hero.planner::after { display: none !important; }
+  .hero.planner h1 { width: calc(300% / 7 + 1px); padding: .35em 0 !important; white-space: nowrap; color: #2b2b33 !important; background: radial-gradient(circle, #d6cfbe 1px, transparent 1.6px) center / 12px 12px, #fbf9f4 !important; border: 1px solid #8d8674 !important; border-radius: 0 !important;
+    outline: 0 !important; box-shadow: none !important; text-shadow: none !important; transform: translateY(-28px) !important; }
+  /* two strips of washi tape holding the title label down: peach stripes top left, teal dots bottom right */
+  .hero.planner h1::before, .hero.planner h1::after { content: ""; position: absolute; width: 84px; height: 24px; opacity: .85; pointer-events: none;
+    clip-path: polygon(0 0, 100% 0, 95% 25%, 100% 50%, 95% 75%, 100% 100%, 0 100%, 5% 75%, 0 50%, 5% 25%); }
+  .hero.planner h1::before { left: -30px; top: -8px; transform: rotate(-32deg); background: repeating-linear-gradient(45deg, #f4b9a0 0 6px, #fbd9c6 6px 12px); }
+  .hero.planner h1::after { right: -30px; bottom: -8px; transform: rotate(-32deg); background: radial-gradient(circle, #f4f1ea 2px, transparent 2.6px) 0 0 / 12px 12px, #7fb8b4; }
+  :root[data-theme=steam] .hero.planner + .bar { background: #171d25e6; }   /* darker strip so the stats stay readable over the pale banner */
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 1.6rem; padding: 1rem 1.5rem; }
   /* the bar slides up over the bottom of the banner as a see-through, slightly blurred strip (change .55 for more or less see-through) */
   .hero + .bar { position: relative; margin-top: -88px; background: var(--bar-glass); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
@@ -571,7 +582,8 @@ function randomStats() {
       { date: "December 28, 2026", title: "Page Press opens", notes: [
         "Design your own little planner pages: add text, lines, grids, dots, checklists, habit trackers, month boxes and frames, then drag them where you want.",
         "Sizes for A5, A6, Weeks, mini cards and narrow strips, or type your own. Print them with cut lines, as many as fit on a sheet.",
-        "Save your templates in your browser, or download one as a file."
+        "Save your templates in your browser, or download one as a file.",
+        "A new banner for Page Press on this page: styled like a weekly planner spread, with a dot-grid label and washi tape."
       ] }
     ],
     "plot.html": [
@@ -917,6 +929,17 @@ function randomStats() {
       post.append(date, title, list); box.append(post);
     }
   }
+  // A weekly spread: seven day columns over a faint grid. Percentages keep the columns even at any width
+  function plannerBanner() {
+    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) =>
+      (i ? `<rect x='${(i * 100 / 7).toFixed(3)}%' width='1' height='100%' fill='#8d8674'/>` : "") +
+      `<text x='${((i + .5) * 100 / 7).toFixed(3)}%' y='22' text-anchor='middle'>${d}</text>`).join("");
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%' font-family='Segoe UI, sans-serif' font-size='13' fill='#6d6758'>` +
+      `<defs><pattern id='g' width='16' height='16' patternUnits='userSpaceOnUse'><path d='M16 0V16H0' fill='none' stroke='#000' stroke-opacity='.07'/></pattern></defs>` +
+      `<rect width='100%' height='100%' fill='url(#g)'/>${days}</svg>`;
+    document.querySelector(".hero").style.setProperty("--planner", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+  }
+  plannerBanner();
   function pick(li, randomize = true) {
     const isNew = !li.classList.contains("sel");     // is this a different game than the current one?
      if (isNew && randomize) randomStats(); 
@@ -927,6 +950,7 @@ function randomStats() {
     document.querySelector(".hero").classList.toggle("logo", page === "sand.html");   // Falling Pixels gets its logo banner
     document.querySelector(".hero").classList.toggle("plotbg", page === "plot.html"); // Filter gets its spectrum banner
     document.querySelector(".hero").classList.toggle("slosh", page === "sloshlab.html"); // SloshLab gets a picture from the sim
+    document.querySelector(".hero").classList.toggle("planner", page === "planner.html"); // Page Press gets its year-planner banner
     renderUpdates(page);
     if (page) { play.href = page; play.classList.remove("off"); play.removeAttribute("aria-disabled"); }
     else      { play.removeAttribute("href"); play.classList.add("off"); play.setAttribute("aria-disabled", "true"); }
